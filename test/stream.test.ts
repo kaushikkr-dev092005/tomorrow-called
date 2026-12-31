@@ -1,0 +1,34 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { streamEvents } from '../src/stream.ts';
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function serving(handler: Parameters<typeof createServer>[1], use: (url: string) => Promise<void>) {
+  const s = createServer(handler as never).listen(0); await new Promise((r) => s.once('listening', r));
+  try { await use(`http://127.0.0.1:${(s.address() as AddressInfo).port}`); } finally { s.closeAllConnections(); s.close(); }
+}
+
+test('a quiet stream keeps beating, and the beats are not events', async () => {
+  await serving((_q, res) => void streamEvents(res, async (emit) => { await wait(120); emit({ type: 'step', text: 'done' }); }, { heartbeatMs: 20 }), async (url) => {
+    const body = await (await fetch(url)).text();
+    assert.ok(body.split('\n').filter((l) => !l).length >= 3, 'blank lines arrived while it was quiet');
+    assert.deepEqual(body.split('\n').filter(Boolean).map((l) => JSON.parse(l)), [{ type: 'step', text: 'done' }]);
+  });
+});
+
+test('stops working once the caller has gone', async () => {
+  let steps = 0, stopped!: () => void; const ended = new Promise<void>((r) => { stopped = r; });
+  await serving((_q, res) => void streamEvents(res, async (emit) => { for (let i = 0; i < 200; i++) { emit({ type: 'step', text: '' }); steps++; await wait(10); } }, { stopIfAlone: true }).then(stopped), async (url) => {
+    const leave = new AbortController(), res = await fetch(url, { signal: leave.signal });
+    await res.body!.getReader().read(); leave.abort(); await ended;
+    assert.ok(steps < 100, `kept going for ${steps} steps`);
+  });
+});
+
+test('reports a failure to whoever is still there', async () => {
+  await serving((_q, res) => void streamEvents(res, async () => { throw new Error('no tests'); }), async (url) => {
+    assert.deepEqual(JSON.parse((await (await fetch(url)).text()).trim()), { type: 'error', message: 'no tests' });
+  });
+});
