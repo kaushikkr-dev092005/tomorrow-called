@@ -1,8 +1,8 @@
 /** Reads code and opens pull requests through the GitHub connector. */
 import { gateway } from './connectors.ts';
+import type { FileEdit } from './mechanic.ts';
 
 export interface Repo { name: string; branch: string; sha: string; canPush: boolean; isPrivate: boolean }
-export interface FileEdit { path: string; content: string }
 
 const NAME = /^[\w.-]+\/[\w.-]+$/;
 

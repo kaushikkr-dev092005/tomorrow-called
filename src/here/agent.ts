@@ -1,50 +1,67 @@
-/** What the agent does all day: send code ahead, listen, and leave messages. */
+/** What the agent does all day: send code ahead, listen, leave messages, and mend things. */
 import { createHash } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import * as ahead from './ahead.ts';
-import { connected, gateway } from './connectors.ts';
 import * as github from './github.ts';
-import { draft } from './mechanic.ts';
-import type { Message, Store, Watched } from './store.ts';
-import { group, speak, when, write } from './words.ts';
+import { draft, fingerprint, type Trial } from './mechanic.ts';
+import { keyOf, titleOf, type Incoming, type Message, type Store, type Watched } from './store.ts';
+import { bakery, calling } from './talk.ts';
+import { canSpeak, say } from './voice.ts';
+import { group, when, write } from './words.ts';
 import type { RoundEvent } from '../types.ts';
 
-const VOICE = process.env.TC_VOICE ?? 'aura-2-thalia-en';
+/** The bakery in this repository. It is the one shop people can look at through the window. */
+const isBakery = (w: Watched) => w.folder === 'shop' && w.name.endsWith('/tomorrow-called');
 
 export class Agent {
   store: Store;
   constructor(store: Store) { this.store = store; }
 
-  async round(w: Watched, watch?: (e: RoundEvent) => void): Promise<Message[]> {
-    const repo = await github.getRepo(w.name), slug = ahead.slugOf(repo.name);
-    watch?.({ type: 'step', text: `Sending ${repo.name} ahead` });
-    await ahead.send(slug, repo.sha, await github.archive(repo));
-    const report = await ahead.round({ slug, repo: repo.name, sha: repo.sha, trips: w.trips, ...(w.command ? { command: w.command } : {}) }, watch);
+  /** `code` stands in for what GitHub has, to try something before it is published. */
+  async round(w: Watched, watch?: (e: RoundEvent) => void, code?: { sha: string; archive: ReadableStream<Uint8Array> }): Promise<Message[]> {
+    const repo = code ? { name: w.name, sha: code.sha } : await github.getRepo(w.name), key = keyOf({ ...w, name: repo.name }), slug = ahead.slugOf(repo.name, w.folder);
+    watch?.({ type: 'step', text: `Sending ${key} ahead` });
+    await ahead.send(slug, repo.sha, code?.archive ?? await github.archive(repo as github.Repo));
+    const report = await ahead.round({ slug, repo: key, sha: repo.sha, trips: w.trips, ...(w.folder ? { folder: w.folder } : {}), ...(w.command ? { command: w.command } : {}) }, watch);
     this.store.addRound(report);
 
-    const messages = await Promise.all(group(report.findings).map(async (findings): Promise<Message> => {
-      const id = createHash('sha256').update([repo.name, ...findings.map((f) => f.test.id).sort()].join('\n')).digest('hex').slice(0, 12);
-      const old = this.store.message(id), sameCode = old?.sha === repo.sha;
-      const m: Message = {
-        id, repo: repo.name, sha: repo.sha, calledAt: report.trueNow, calledFrom: report.aheadAt, breaksAt: when(findings[0]!), findings,
-        text: write(repo.name, findings, report.trueNow), ...(sameCode && old?.fix ? { fix: old.fix } : {}),
+    const standing = this.store.messages().find((m) => m.repo === key && m.fix)?.fix, stands = standing !== undefined && await this.#stillFits(slug, w.folder, standing.before);
+    const messages = group(report.findings).map((findings): Message => {
+      const id = createHash('sha256').update([key, ...findings.map((f) => f.test.id).sort()].join('\n')).digest('hex').slice(0, 12), old = this.store.message(id);
+      return {
+        id, repo: key, project: titleOf(w), sha: repo.sha, calledAt: report.trueNow, calledFrom: report.aheadAt, breaksAt: when(findings[0]!), findings,
+        text: write(titleOf(w), findings, report.trueNow), ...(stands && old?.fix ? { fix: old.fix } : {}),
       };
-      const voice = await this.#say(id, speak(repo.name, findings, report.trueNow, report.aheadAt));
-      if (voice) m.voice = voice;
-      return m;
-    }));
+    });
     for (const m of messages) this.store.save(m);
-    this.store.keepOnly(repo.name, messages.map((m) => m.id));
+    this.store.keepOnly(key, messages.map((m) => m.id));
+    await this.prepareCall();
     return messages;
   }
 
+  /** A fix outlives a new version of the project, as long as the files it changes are the same as they were. */
+  async #stillFits(slug: string, folder: string | undefined, before: Record<string, string>): Promise<boolean> {
+    const files = new Map((await ahead.readFiles(slug, folder, Object.keys(before))).map((f) => [f.path, fingerprint(f.content)]));
+    return Object.entries(before).every(([path, print]) => files.get(path) === print);
+  }
+
+  /** Works out what to say when it rings, and records it, so nobody has to wait for the first word. */
+  async prepareCall(): Promise<void> {
+    const now = Date.now(), shown = new Set(this.store.watched().filter((w) => w.shown).map(keyOf));
+    const open = this.store.messages().filter((m) => shown.has(m.repo) && m.breaksAt > now).sort((a, b) => a.breaksAt - b.breaksAt);
+    const worst = open.find((m) => !m.repo.endsWith('/shop')), free = open.find((m) => m.findings.some((f) => f.test.id.endsWith('TestNothingIsFree')));
+    const from = now + 7 * 86_400_000;
+    const lines = calling({ from, now, ...(worst ? { worst: { project: worst.project, count: worst.findings.length, at: worst.breaksAt } } : {}), ...(free ? { free: free.breaksAt } : {}) });
+    const speak = await canSpeak();
+    const incoming: Incoming = { from, lines: await Promise.all(lines.map(async (text) => ({ text, ...(speak ? { file: (await say(this.store.said, 'agent', text)).file } : {}) }))) };
+    this.store.setNote('incoming', incoming);
+  }
+
   /** Lives through a whole year before anyone else does. */
-  async year(name: string, year: number, watch?: (e: RoundEvent) => void): Promise<void> {
-    const r = this.store.latestRounds().find((x) => x.repo.toLowerCase() === name.toLowerCase());
+  async year(key: string, year: number, watch?: (e: RoundEvent) => void): Promise<void> {
+    const w = this.#watched(key), r = this.store.latestRounds().find((x) => x.repo === key);
     if (!r) throw new Error('Do a round first, so the code is there.');
     const from = Date.UTC(year, 0, 1, 12), count = (Date.UTC(year + 1, 0, 1, 12) - from) / 86_400_000, failed: number[] = [];
-    for await (const e of ahead.days(ahead.slugOf(r.repo), from, count)) {
+    for await (const e of ahead.days(ahead.slugOf(w.name, w.folder), from, count)) {
       if (e.type === 'error') throw new Error(e.message);
       if (e.type === 'day') failed.push(e.failed);
       watch?.(e);
@@ -53,59 +70,63 @@ export class Agent {
     this.store.addYear({ repo: r.repo, sha: r.sha, year, passed: r.home.passed, failed, livedAt: Date.now() });
   }
 
-  async fix(id: string, watch?: (e: RoundEvent) => void): Promise<Message> {
-    const m = this.#need(id);
-    m.fix = await draft(ahead.slugOf(m.repo), m.findings, watch);
-    this.store.save(m);
-    return m;
+  /** One change for everything that will break in a project, proven on every one of those days. */
+  async mend(key: string, watch?: (e: RoundEvent) => void): Promise<void> {
+    const w = this.#watched(key), messages = this.store.messages().filter((m) => m.repo === key);
+    if (!messages.length) throw new Error('Nothing there needs mending.');
+    const fix = await draft({ slug: ahead.slugOf(w.name, w.folder), ...(w.folder ? { folder: w.folder } : {}) }, messages.flatMap((m) => m.findings), watch, isBakery(w) ? this.#bakeryTrial(watch) : undefined);
+    for (const m of messages) this.store.save({ ...m, fix });
+  }
+
+  /**
+   * Tests open a new shop every time, so "a year from when it started" always passes them.
+   * The real shop has to take over the books it already has, be left running, and still be
+   * right on every one of those days. The next century is there for changes that only make
+   * things last longer. Models tried both, and both had passed every test.
+   */
+  #bakeryTrial(watch?: (e: RoundEvent) => void): Trial {
+    return {
+      about: 'After the tests there is one more trial. This shop is already open. It will be stopped, started once with your change, on the database it already has, and then left running for many years without being started again. It is looked at on many days, up to the year 2104. Setting anything to a time after the program starts will not be enough, and existing tables will not be created again. Its clock is moved forward in jumps, so anything that sleeps until a date never wakes up: look at the time whenever it matters. What should each part do by itself when its date comes: a price list that has run out, a sale that is over, a certificate that is about to expire?',
+      run: async (edits, moments) => {
+        watch?.({ type: 'step', text: 'Opening the mended bakery, and leaving it running' });
+        try { await ahead.mendShop(edits); } catch (e) { return `The tests passed, but the real shop did not open with your change on the database it already has:\n${(e as Error).message}`; }
+        const wrong: string[] = [], over = Date.UTC(2027, 0, 12);
+        // Uneven times, because a visit exactly a year after another only tests the clock's last second.
+        const visits = [Date.now(), ...moments.map((t) => t + 7 * 3_600_000 + 1_234_567), Date.UTC(2028, 6, 2, 12), Date.UTC(2029, 7, 14, 7, 31), Date.UTC(2031, 2, 9, 18, 20), Date.UTC(2034, 10, 23, 9, 5), Date.UTC(2101, 4, 6, 15, 45), Date.UTC(2104, 1, 29, 11, 10)];
+        for (const at of visits.sort((a, b) => a - b)) {
+          const view = await ahead.shop(at, true), said = bakery(view, at).join(' '), day = new Date(at).toISOString().slice(0, 16);
+          if (!/everything works/.test(said)) wrong.push(`On ${day}: ${said}`);
+          else if (view.error === undefined && view.saleDaysLeft !== null && at > over) wrong.push(`On ${day}: the board still says the New Year sale ends in ${view.saleDaysLeft} days. It was over in January 2027, so there should be nothing about it (saleDaysLeft should be null).`);
+        }
+        return wrong.length ? `The tests passed. But they open a new shop every time. The real one took over its existing database today with your change and was left running, and this is what happened:\n${wrong.slice(0, 8).join('\n')}` : undefined;
+      },
+    };
   }
 
   /** Only ever called from the owner's desk, after they have read the change. */
-  async openPullRequest(id: string): Promise<string> {
-    const m = this.#need(id);
-    if (!m.fix) throw new Error('There is no fix to send yet.');
-    if (m.fix.pullRequest) return m.fix.pullRequest;
-    const repo = await github.getRepo(m.repo);
-    if (repo.sha !== m.sha) throw new Error('The code has changed since this fix was checked. Run a new round first.');
-    const day = new Date(m.breaksAt).toISOString().slice(0, 10);
-    m.fix.pullRequest = await github.openPullRequest(repo, {
-      branch: `tomorrow-called/${day}-${id.slice(0, 6)}`,
-      title: `Fix tests that stop passing on ${day}`,
-      edits: m.fix.edits,
+  async openPullRequest(key: string): Promise<string> {
+    const w = this.#watched(key), messages = this.store.messages().filter((m) => m.repo === key && m.fix), first = messages[0];
+    if (!first?.fix) throw new Error('There is no fix to send yet.');
+    if (first.fix.pullRequest) return first.fix.pullRequest;
+    const repo = await github.getRepo(w.name), fix = first.fix;
+    if (repo.sha !== first.sha) throw new Error('The code has changed since this fix was checked. Run a new round first.');
+    const day = (t: number) => new Date(t).toISOString().slice(0, 10), minute = (t: number) => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
+    const byDate = [...messages].sort((a, b) => a.breaksAt - b.breaksAt), next = day(byDate[0]!.breaksAt);
+    const url = await github.openPullRequest(repo, {
+      branch: `tomorrow-called/${next}-${first.id.slice(0, 6)}`,
+      title: messages.length === 1 ? `Fix tests that stop passing on ${next}` : `Fix ${messages.length} things that break on a date, starting on ${next}`,
+      edits: fix.edits.map((e) => ({ path: w.folder ? `${w.folder}/${e.path}` : e.path, content: e.content })),
       body: [
-        m.text, `**Why:** ${m.fix.cause}`, `**Change:** ${m.fix.summary}`,
-        '**Checked on a computer whose clock was moved to each time:**',
-        ['| Time (UTC) | Passed | Failed |', '| --- | --- | --- |', ...m.fix.checks.map((c) => `| ${new Date(c.at).toISOString().slice(0, 16).replace('T', ' ')} | ${c.passed} | ${c.failed} |`)].join('\n'),
-        `Tests: ${m.findings.map((f) => `\`${f.test.id}\``).join(', ')}`,
+        fix.summary,
+        ['| Breaks | Why | Change |', '| --- | --- | --- |', ...byDate.flatMap((m) => m.findings.map((f) => { const c = fix.changes.find((x) => f.test.id.includes(x.test) || x.test.includes(f.test.id)); return `| ${minute(m.breaksAt)} UTC | ${c?.cause ?? f.test.id} | ${c?.change ?? ''} |`; }))].join('\n'),
+        '**Checked on a computer whose clock was really moved to each time:**',
+        ['| Time (UTC) | Passed | Failed |', '| --- | --- | --- |', ...fix.checks.map((c) => `| ${minute(c.at)} | ${c.passed} | ${c.failed} |`)].join('\n'),
+        `Drafted by an AI model (${fix.model}) and checked by [Tomorrow Called](https://github.com/kaushikkr-dev092005/tomorrow-called), an agent that lives one week in the future.${fix.refused ? ` ${fix.refused} earlier ${fix.refused === 1 ? 'draft was' : 'drafts were'} refused.` : ''} A person read it before it was sent.`,
       ].join('\n\n'),
     });
-    this.store.save(m);
-    return m.fix.pullRequest;
+    for (const m of messages) this.store.save({ ...m, fix: { ...m.fix!, pullRequest: url } });
+    return url;
   }
 
-  /** A voicemail, through the Deepgram connector. Without it, messages are only written down. */
-  async #say(id: string, text: string): Promise<string | undefined> {
-    if (!(await connected()).has('deepgram')) return undefined;
-    try {
-      const audio = await speech(text);
-      const name = `${id}-${createHash('sha256').update(text).digest('hex').slice(0, 8)}.mp3`;
-      await writeFile(join(this.store.dir, 'voice', name), audio);
-      return name;
-    } catch (e) { console.error('voice:', (e as Error).message); return undefined; }
-  }
-
-  #need(id: string): Message { const m = this.store.message(id); if (!m) throw new Error('That message is gone.'); return m; }
-}
-
-export async function speech(text: string): Promise<Buffer> {
-  const res = await fetch(`${await gateway('deepgram')}/v1/speak?model=${VOICE}&encoding=mp3`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(30_000) });
-  if (!res.ok) throw new Error(`Deepgram said ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  return Buffer.from(await res.arrayBuffer());
-}
-
-export async function listen(audio: Buffer, type: string): Promise<string> {
-  const res = await fetch(`${await gateway('deepgram')}/v1/listen?model=nova-3&language=en&smart_format=true`, { method: 'POST', headers: { 'content-type': type }, body: new Uint8Array(audio), signal: AbortSignal.timeout(30_000) });
-  if (!res.ok) throw new Error(`Deepgram said ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const heard = await res.json() as { results?: { channels?: { alternatives?: { transcript?: string }[] }[] } };
-  return heard.results?.channels?.[0]?.alternatives?.[0]?.transcript ?? '';
+  #watched(key: string): Watched { const w = this.store.watched().find((x) => keyOf(x) === key); if (!w) throw new Error('That project is not being watched.'); return w; }
 }

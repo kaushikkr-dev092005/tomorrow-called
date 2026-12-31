@@ -13,9 +13,11 @@ test('go: subtests roll up into the test that can be selected', () => {
     { Action: 'fail', Package: 'm/p', Test: 'TestA/x' }, { Action: 'fail', Package: 'm/p', Test: 'TestA' },
     { Action: 'pass', Package: 'm/p', Test: 'TestB' }, { Action: 'fail', Package: 'm/p' },
   ].map((l) => JSON.stringify(l)).join('\n');
-  const r = parseGo(lines);
+  const r = parseGo(lines, 'm');
   assert.deepEqual(r.map((t) => [t.id, t.outcome]), [['m/p.TestA', 'fail'], ['m/p.TestB', 'pass']]);
   assert.match(r[0]!.message!, /expired/);
+  assert.equal(r[0]!.file, 'p/', 'the folder, so its files can be read');
+  assert.equal(parseGo(JSON.stringify({ Action: 'pass', Package: 'm', Test: 'T' }), 'm')[0]!.file, './');
 });
 
 test('jest and vitest: a file that fails to load is a failure', () => {

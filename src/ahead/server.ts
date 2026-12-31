@@ -1,11 +1,12 @@
 /** The computer that lives in the future. Private: only the `here` computer may call it. */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { spawn, execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
 import { hostname } from 'node:os';
+import { look, openMended } from './bakery.ts';
 import { MachineClock, platformTime } from './clock.ts';
 import { tryLine } from './line.ts';
 import { cell, live, repair, round, visit, REPORTERS } from './round.ts';
@@ -19,7 +20,8 @@ const ROOT = process.env.TC_ROOT ?? '/srv/tomorrow';
 const LIVES_AHEAD_DAYS = Number(process.env.TC_DAYS ?? 7);
 /** A scratch computer runs strangers' code and nothing else. The one holding your code never does. */
 const SCRATCH = process.env.TC_ROLE === 'scratch' || hostname() === 'scratch';
-const SLUG = /^[a-z0-9][a-z0-9._-]{0,99}$/;
+const SLUG = /^[a-z0-9][a-z0-9._-]{0,140}$/;
+const FOLDER = /^(?!.*\.\.)[\w.-]+(?:\/[\w.-]+)*$/;
 
 /** There is one clock, so only one thing can happen at a time. */
 let queue: Promise<unknown> = Promise.resolve(), jobs = 0;
@@ -30,7 +32,17 @@ const alone = <T>(work: () => Promise<T>): Promise<T> => {
   return next;
 };
 
-interface RoundRequest { slug: string; repo: string; sha: string; trueNow: number; trips?: number[]; command?: string; tz?: string; timeoutSec?: number }
+/**
+ * Somebody dragging the date looks many times a second. Going home between looks
+ * would double the work, so it goes home once they pause.
+ */
+let rest: NodeJS.Timeout | undefined;
+function restSoon(clock: MachineClock) {
+  clearTimeout(rest);
+  rest = setTimeout(() => void alone(() => clock.settle()).finally(() => { rest = undefined; }), 400);
+}
+
+interface RoundRequest { slug: string; folder?: string; repo: string; sha: string; trueNow: number; trips?: number[]; command?: string; tz?: string; timeoutSec?: number }
 
 async function receive(slug: string, sha: string, req: IncomingMessage) {
   const dir = join(ROOT, 'repos', slug);
@@ -47,10 +59,11 @@ async function receive(slug: string, sha: string, req: IncomingMessage) {
 interface Ready { dir: string; workRoot: string; suite: Suite; clock: MachineClock; timeoutSec: number; tz: string; emit: (e: RoundEvent) => void }
 
 /** Sets a repository up if needed, does one job, and always returns to where it lives. */
-async function on(body: { slug: string; sha?: string; trueNow: number; command?: string; tz?: string; timeoutSec?: number }, emit: (e: RoundEvent) => void, job: (r: Ready) => Promise<void>) {
-  const dir = join(ROOT, 'repos', body.slug), metaPath = join(ROOT, 'repos', `${body.slug}.json`);
+async function on(body: { slug: string; folder?: string; sha?: string; trueNow: number; command?: string; tz?: string; timeoutSec?: number }, emit: (e: RoundEvent) => void, job: (r: Ready) => Promise<void>) {
+  const metaPath = join(ROOT, 'repos', `${body.slug}.json`);
   if (!existsSync(metaPath)) throw new Error('That repository has not been sent here yet.');
-  const meta = JSON.parse(readFileSync(metaPath, 'utf8')) as { sha: string; ready: boolean; command?: string };
+  const meta = JSON.parse(readFileSync(metaPath, 'utf8')) as { sha: string; ready: boolean; command?: string; folder?: string };
+  const folder = body.folder ?? meta.folder, dir = join(ROOT, 'repos', body.slug, folder ?? '');
   const clock = new MachineClock(body.trueNow, LIVES_AHEAD_DAYS);
   const command = body.command ?? meta.command;
   const suite = detect(dir, REPORTERS, command), tz = body.tz ?? 'UTC';
@@ -62,7 +75,7 @@ async function on(body: { slug: string; sha?: string; trueNow: number; command?:
         const r = await cell('online', dir, '/tmp', 600, argv, tz);
         if (r.code) throw new Error(`Setup failed.\n${r.output.slice(-2000)}`);
       }
-      writeFileSync(metaPath, JSON.stringify({ sha: meta.sha, ready: true, ...(command ? { command } : {}) }));
+      writeFileSync(metaPath, JSON.stringify({ sha: meta.sha, ready: true, ...(command ? { command } : {}), ...(folder ? { folder } : {}) }));
     }
     await job({ dir, workRoot: join(ROOT, 'work', body.slug), suite, clock, timeoutSec: Math.min(body.timeoutSec ?? 300, 900), tz, emit });
   } finally {
@@ -71,13 +84,18 @@ async function on(body: { slug: string; sha?: string; trueNow: number; command?:
 }
 
 /** Source files only, and only from inside the repository. */
-function readFiles(slug: string, paths: string[]): FileRead[] {
-  const root = realpathSync(join(ROOT, 'repos', slug));
-  return paths.flatMap((path) => {
+function readFiles(slug: string, folder: string, wanted: string[]): FileRead[] {
+  const root = realpathSync(join(ROOT, 'repos', slug, folder));
+  // A path ending in a slash means everything in that folder worth reading.
+  const paths = wanted.flatMap((p) => {
+    if (!p.endsWith('/')) return [p];
+    try { return readdirSync(join(root, p), { withFileTypes: true }).filter((e) => e.isFile() && /\.(?:go|sql|[cm]?[jt]sx?|py|json|ya?ml|toml)$/.test(e.name)).slice(0, 14).map((e) => join(p, e.name)); } catch { return []; }
+  });
+  return [...new Set(paths)].flatMap((path) => {
     try {
       const real = realpathSync(join(root, path));
       if (!real.startsWith(root + sep) || statSync(real).size > 400_000) return [];
-      return [{ path: relative(root, real), content: readFileSync(real, 'utf8') }];
+      return [{ path: relative(root, real).replaceAll(sep, '/'), content: readFileSync(real, 'utf8') }];
     } catch { return []; }
   });
 }
@@ -91,7 +109,7 @@ const server = createServer((req, res) => {
 
 async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', 'http://ahead');
-  if (req.method === 'GET' && url.pathname === '/clock') return json(res, { now: Date.now(), livesAheadDays: LIVES_AHEAD_DAYS, travelling: jobs > 0 });
+  if (req.method === 'GET' && url.pathname === '/clock') return json(res, { now: Date.now(), livesAheadDays: LIVES_AHEAD_DAYS, travelling: jobs > 0 || rest !== undefined });
 
   if (req.method === 'POST' && url.pathname === '/lines') {
     if (!SCRATCH) throw new Error('Not on this computer.');
@@ -111,14 +129,26 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     return json(res, { ok: true });
   }
   if (req.method !== 'POST') return void res.writeHead(404).end();
+  if (url.pathname === '/shop') {
+    const { at, trueNow, mended } = JSON.parse(await text(req)) as { at: number; trueNow: number; mended?: boolean };
+    if (!Number.isFinite(at) || !Number.isFinite(trueNow)) throw new Error('Bad request.');
+    const clock = new MachineClock(trueNow, LIVES_AHEAD_DAYS);
+    return json(res, await alone(() => look(clock, at, mended === true).finally(() => restSoon(clock))));
+  }
+  if (url.pathname === '/shop/mend') {
+    const { edits, trueNow } = JSON.parse(await text(req)) as { edits: { path: string; content: string }[]; trueNow: number };
+    const clock = new MachineClock(trueNow, LIVES_AHEAD_DAYS);
+    await alone(() => openMended(clock, edits).finally(() => clock.settle()));
+    return json(res, { ok: true });
+  }
   const body = JSON.parse(await text(req)) as RoundRequest & RepairRequest & { at: number & number[]; paths: string[]; from: number; days: number };
-  if (!SLUG.test(body.slug)) throw new Error('Bad name.');
-  if (url.pathname === '/files') return json(res, readFiles(body.slug, body.paths));
+  if (!SLUG.test(body.slug) || (body.folder !== undefined && !FOLDER.test(body.folder))) throw new Error('Bad name.');
+  if (url.pathname === '/files') return json(res, readFiles(body.slug, body.folder ?? '', body.paths));
   if (!Number.isFinite(body.trueNow)) throw new Error('The true time is missing.');
 
   const began = process.hrtime.bigint();
   const kinds: Record<string, (r: Ready) => Promise<void>> = {
-    '/rounds': async (r) => r.emit({ type: 'report', report: await round({ ...r, repo: body.repo, sha: body.sha, livesAhead: LIVES_AHEAD_DAYS, trips: body.trips ?? [] }) }),
+    '/rounds': async (r) => r.emit({ type: 'report', report: await round({ ...r, repo: body.repo, sha: body.sha, ...(body.folder ? { folder: body.folder } : {}), livesAhead: LIVES_AHEAD_DAYS, trips: body.trips ?? [] }) }),
     '/visits': (r) => visit(r, body.at),
     '/repairs': async (r) => r.emit({ type: 'repair', ...await repair(r, { edits: body.edits, tests: body.tests, at: body.at }) }),
   };

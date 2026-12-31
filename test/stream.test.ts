@@ -32,3 +32,12 @@ test('reports a failure to whoever is still there', async () => {
     assert.deepEqual(JSON.parse((await (await fetch(url)).text()).trim()), { type: 'error', message: 'no tests' });
   });
 });
+
+test('asks again when the line drops before an answer, but not for ever', async () => {
+  const { ask } = await import('../src/here/ahead.ts'); let asked = 0, drops = 1;
+  const server = createServer((req, res) => { asked++; if (drops-- > 0) req.socket.destroy(); else res.end('here'); }); await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  assert.equal(await (await ask(url, { method: 'POST', body: '{}' })).text(), 'here'); assert.equal(asked, 2);
+  drops = 99; asked = 0; await assert.rejects(ask(url, { method: 'POST', body: '{}' }, 5000, 3)); assert.equal(asked, 3);
+  server.close();
+});

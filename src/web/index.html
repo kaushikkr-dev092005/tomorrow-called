@@ -4,15 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tomorrow Called</title>
-<meta name="description" content="An agent that lives one week in the future. When something breaks there, it leaves you a message while there is still time to fix it.">
-<meta name="theme-color" content="#1d6150">
+<meta name="description" content="An agent that lives one week in the future. When something is going to break, it rings you. Dial any date, and it will answer from there.">
+<meta name="theme-color" content="#1c6452">
 <meta property="og:title" content="Tomorrow Called">
-<meta property="og:description" content="My agent lives one week in the future. When something breaks there, I still have time to fix it.">
-<meta property="og:image" content="/card.png">
+<meta property="og:description" content="My agent lives one week in the future. Dial any date, and it will answer from there.">
+<meta property="og:image" content="https://here-calrs.sprites.app/card.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/pen.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/api/state" as="fetch" crossorigin>
 <link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="modulepreload" href="/parts.js"><link rel="modulepreload" href="/phone.js"><link rel="modulepreload" href="/sound.js"><link rel="modulepreload" href="/lcd.js"><link rel="modulepreload" href="/cord.js"><link rel="modulepreload" href="/light.js">
 <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -21,63 +24,98 @@
 <header class="desk">
   <h1><span>Tomorrow</span> <span>Called</span></h1>
   <div class="pitch">
-    <p class="lede">An agent that lives one week in the future. When something breaks there, it leaves you a message while there’s still time to fix it.</p>
-    <dl class="clocks">
-      <div><dt>Where you are</dt><dd><b data-clock="here-day">&nbsp;</b><span data-clock="here-time">&nbsp;</span></dd></div>
-      <div><dt>Where it is</dt><dd><b data-clock="there-day">&nbsp;</b><span data-clock="there-time">&nbsp;</span></dd></div>
-    </dl>
+    <p class="lede">My agent lives one week in the future. When something’s going to break, it rings.</p>
+    <div class="clocks" aria-hidden="true">
+      <div><svg viewBox="-50 -50 100 100" class="clock"><circle r="48"/><path class="marks" d="M0-41v7M0 41v-7M41 0h-7M-41 0h7"/><rect x="13" y="-9" width="20" height="18" rx="2"/><text x="23" y="5.5" data-day="here"></text><path class="h" d="M0 6V-22"/><path class="m" d="M0 8V-33"/><path class="s" d="M0 11V-36"/><circle r="3.4" class="pin"/></svg><p>You</p></div>
+      <div><svg viewBox="-50 -50 100 100" class="clock"><circle r="48"/><path class="marks" d="M0-41v7M0 41v-7M41 0h-7M-41 0h7"/><rect x="13" y="-9" width="20" height="18" rx="2"/><text x="23" y="5.5" data-day="there"></text><path class="h" d="M0 6V-22"/><path class="m" d="M0 8V-33"/><path class="s" d="M0 11V-36"/><circle r="3.4" class="pin"/></svg><p>Your agent</p></div>
+    </div>
   </div>
-  <div class="pile" id="pile" aria-live="polite"></div>
+  <div class="pile" id="pile"><div class="pad"></div></div>
+
+  <section class="phone" id="phone" aria-label="Telephone" data-state="idle">
+    <svg class="shell" viewBox="0 0 440 486" aria-hidden="true">
+      <defs>
+        <linearGradient id="red" x2="0" y2="1"><stop stop-color="#f2523b"/><stop offset=".42" stop-color="#e03a26"/><stop offset="1" stop-color="#cb2d1a"/></linearGradient>
+        <linearGradient id="well" x2="0" y2="1"><stop stop-color="#6d1309"/><stop offset="1" stop-color="#a82414"/></linearGradient>
+        <linearGradient id="sheen" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".34"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      </defs>
+      <path d="M70 52C49 52 43 63 40 82L12 432C9 468 25 486 58 486H382C415 486 431 468 428 432L400 82C397 63 391 52 370 52Z" fill="#8f1b0e"/>
+      <path d="M70 48C49 48 43 59 40 78L14 420C11 456 26 472 58 472H382C414 472 429 456 426 420L400 78C397 59 391 48 370 48Z" fill="url(#red)"/>
+      <path d="M71 52C53 52 47 62 44 80L19 418C16 450 30 466 60 466H380C410 466 424 450 421 418L396 80C393 62 387 52 369 52Z" fill="none" stroke="#ff9a86" stroke-opacity=".5" stroke-width="1.6"/>
+      <path d="M71 52C53 52 47 62 44 80L19 418C16 450 30 466 60 466H380C410 466 424 450 421 418L396 80C393 62 387 52 369 52Z" fill="url(#sheen)"/>
+      <rect x="28" y="66" width="104" height="62" rx="26" fill="url(#well)"/><rect x="308" y="66" width="104" height="62" rx="26" fill="url(#well)"/>
+      <g class="plungers"><rect x="66" y="82" width="26" height="22" rx="7" fill="#fff6e4"/><rect x="348" y="82" width="26" height="22" rx="7" fill="#fff6e4"/></g>
+    </svg>
+    <svg class="cord" viewBox="-110 -110 400 700" aria-hidden="true"><path stroke="#5c1007" stroke-opacity=".34" stroke-width="8" transform="translate(5 9)"/><path stroke="#97200f" stroke-width="7.2"/><path stroke="#dd3a25" stroke-width="4.6"/><path stroke="#ff8d78" stroke-width="1.3" transform="translate(-1 -1.2)"/></svg>
+    <i class="socket"></i>
+    <div class="screen"><canvas></canvas><span class="aloud" role="status"></span></div>
+    <i class="lamp"></i>
+    <div class="keys" role="group" aria-label="Number keys">
+      <button type="button" class="key" data-key="1">1<small>JAN</small></button><button type="button" class="key" data-key="2">2<small>FEB</small></button><button type="button" class="key" data-key="3">3<small>MAR</small></button>
+      <button type="button" class="key" data-key="4">4<small>APR</small></button><button type="button" class="key" data-key="5">5<small>MAY</small></button><button type="button" class="key" data-key="6">6<small>JUN</small></button>
+      <button type="button" class="key" data-key="7">7<small>JUL</small></button><button type="button" class="key" data-key="8">8<small>AUG</small></button><button type="button" class="key" data-key="9">9<small>SEP</small></button>
+      <button type="button" class="key" data-key="*" aria-label="Clear">✱<small>CLEAR</small></button><button type="button" class="key" data-key="0">0<small>OPER</small></button><button type="button" class="key" data-key="#" aria-label="Call">#<small>CALL</small></button>
+    </div>
+    <div class="speed" id="speed" role="group" aria-label="Dates to call"></div>
+    <button type="button" class="handset" aria-label="Answer the telephone">
+      <svg viewBox="0 0 440 132" aria-hidden="true">
+        <defs><linearGradient id="grip" x2="0" y2="1"><stop stop-color="#ff7760"/><stop offset=".26" stop-color="#e94430"/><stop offset=".72" stop-color="#cc2e1b"/><stop offset="1" stop-color="#9d1f10"/></linearGradient></defs>
+        <path d="M46 12H86C112 12 116 35 142 37H298C324 35 328 12 354 12H394C420 12 434 31 434 58V74C434 101 420 118 394 118H354C328 118 328 95 298 93H142C112 95 112 118 86 118H46C20 118 6 101 6 74V58C6 31 20 12 46 12Z" fill="url(#grip)"/>
+        <path d="M30 32C36 23 44 20 56 20H84C104 20 108 43 140 45H300C332 43 336 20 356 20H384C396 20 404 23 410 32" fill="none" stroke="#ffd2c6" stroke-width="4.5" stroke-linecap="round" opacity=".72"/>
+        <path d="M26 96C34 108 44 111 56 111H84M414 96C406 108 396 111 384 111H356" fill="none" stroke="#6d1309" stroke-width="3" stroke-linecap="round" opacity=".34"/>
+      </svg><i class="mouth"></i>
+    </button>
+    <svg class="rings" viewBox="0 0 540 170" aria-hidden="true"><path d="M44 62q-16 24 0 48M24 48q-24 38 0 76M496 62q16 24 0 48M516 48q24 38 0 76"/></svg>
+    <p class="beside" hidden></p>
+  </section>
 </header>
 
-<section class="travel" aria-labelledby="travel-title">
-  <div class="travel-head">
-    <h2 id="travel-title">Send it somewhere</h2>
-    <p>Pick a date and let go. A real computer sets its clock to that moment and runs <span id="project"></span></p>
+<section class="windows" id="windows" aria-labelledby="windows-title">
+  <div class="above">
+    <h2 id="windows-title">Same shop. Two windows.</h2>
+    <p>The left one looks out on today. Drag the other to any day you like, and the real shop goes there: its server, its database and its card machine.</p>
   </div>
-  <div class="rail" id="rail">
-    <svg id="marks" aria-hidden="true"></svg>
-    <input type="range" id="when" min="0" max="1000" step="1" aria-label="Date to visit">
-    <output id="flag" for="when"></output>
+  <div class="panes">
+    <div class="pane today"><h3 class="day">Today</h3><div class="frame"><div class="street"></div></div><div class="sill"></div><ul class="found"></ul></div>
+    <div class="pane then"><h3 class="day" aria-live="polite">&nbsp;</h3><div class="frame"><div class="street"></div></div>
+      <div class="sill"><input type="range" min="0" max="1000" step="1" aria-label="The day outside this window"></div><div class="ticks" aria-hidden="true"></div>
+      <ul class="found" aria-live="polite"></ul>
+    </div>
+    <div class="under"><div class="try"></div><label class="mend" hidden><input type="checkbox" role="switch"><span>Show it mended by the agent</span></label><p class="proof"></p></div>
   </div>
-  <div class="quick" id="quick"></div>
+  <p class="aside">Early Riser is our own sample shop. We left five ordinary date mistakes in it.</p>
 </section>
 
 <main>
   <section class="year" id="year" hidden aria-labelledby="year-title">
-    <div class="year-head">
-      <h2 id="year-title">It has already lived through 2027.</h2>
-      <p id="year-text"></p>
-    </div>
+    <div class="year-head"><h2 id="year-title">It has already lived through 2027.</h2><p id="year-text"></p></div>
     <div class="planner" id="planner"></div>
   </section>
 
-  <section class="own" id="own" aria-labelledby="own-title">
+  <section class="own" aria-labelledby="own-title">
     <div>
       <h2 id="own-title">Try a line of your own.</h2>
-      <p>Write something that’s true today. It goes ahead and finds the second it stops being true.</p>
+      <p>Write something that’s true today. It finds the second it stops being true.</p>
       <form id="line-form">
         <label for="code">One line of JavaScript</label>
-        <input id="code" name="code" maxlength="300" spellcheck="false" autocomplete="off" autocapitalize="off" value="new Date().getFullYear() === 2026">
+        <input id="code" name="code" maxlength="300" spellcheck="false" autocomplete="off" autocapitalize="off">
         <button class="ink">Find out</button>
       </form>
       <div class="ideas" id="ideas"></div>
+      <p class="confession">My first example said 2026, whatever the year. The agent caught it, thirteen hours before midnight.</p>
     </div>
     <div class="answer" id="answer" role="status"></div>
   </section>
 
   <section class="how" aria-labelledby="how-title">
     <div class="same">
-      <div>
-        <h2 id="how-title">Same disk. Same code. Different day.</h2>
-        <p>It runs your tests today, then again ahead, with the network off. If a test passes here and fails there, the date is the only thing that changed. It repeats every failure in both places before it calls.</p>
-      </div>
+      <div><h2 id="how-title">Same disk. Same code. Different day.</h2><p>It runs your tests today, then again ahead, with the network off. If one passes here and fails there, the date is all that changed.</p></div>
       <div class="prints" id="prints"></div>
     </div>
     <div class="two">
       <div>
         <h3>A container can’t do this.</h3>
-        <p>Containers borrow their clock from the machine underneath. A Sprite has its own, so everything on it agrees on the date.</p>
+        <p>It borrows its clock from the machine underneath. A Sprite has its own.</p>
         <pre class="term"><i>container#</i> date -s 2027-01-07 &gt;/dev/null; date +%F
 date: cannot set date: Operation not permitted
 2026-12-31
@@ -85,32 +123,20 @@ date: cannot set date: Operation not permitted
 <i>sprite$</i> sudo date -s 2027-01-07 &gt;/dev/null; date +%F
 2027-01-07</pre>
       </div>
-      <div>
+      <div id="mending">
         <h3>The future checks the fix.</h3>
-        <p>Claude can draft a change, but it can’t call it fixed. The change has to pass today, at the moment it used to break, and a year after that. Pushing the date back a few months doesn’t get through. Then you decide whether it becomes a pull request.</p>
-        <div class="trial"><table>
-          <thead><tr><th>The change</th><th>Today</th><th>When it broke</th><th>A year later</th><th></th></tr></thead>
-          <tbody>
-            <tr><td>Count from today instead</td><td class="pen">✓</td><td class="pen">✓</td><td class="pen">✓</td><td class="pen word">kept</td></tr>
-            <tr><td>Move the date to June</td><td class="pen">✓</td><td class="pen">✓</td><td class="pen red">✗</td><td class="pen word red">thrown away</td></tr>
-          </tbody>
-        </table></div>
-        <p class="trial-note">Two changes to the same expired coupon, from a sample project.</p>
+        <p>An AI drafts the change. It has to work today, on each day that used to break, and a year after the last. The bakery’s was then left running until 2104.</p>
+        <div class="trial"></div>
       </div>
     </div>
   </section>
 
-  <section class="record" id="record" hidden aria-labelledby="record-title">
-    <h2 id="record-title">Where it has been</h2>
-    <div class="scroll"><table>
-      <thead><tr><th>Project</th><th class="n">Tests passing today</th><th class="n">Trips</th><th>What it found</th></tr></thead>
-      <tbody id="rounds"></tbody>
-    </table></div>
-  </section>
+  <section class="book" id="book" hidden aria-labelledby="book-title"><div class="leaf" id="leaf"></div></section>
 </main>
+
 <footer class="closing">
-  <p>It can’t tell you who wins the match. It only finds what breaks because of the date.</p>
-  <p class="small">Built on Fly.io Sprites for Hack-mas 2026.</p>
+  <p>It can’t tell you who wins the match. It only knows what breaks because of the date.</p>
+  <p class="small">Built on Fly.io Sprites for Hack-mas 2026. The voices are AI, by Deepgram. <a href="https://github.com/kaushikkr-dev092005/tomorrow-called">See the code</a></p>
 </footer>
 </body>
 </html>

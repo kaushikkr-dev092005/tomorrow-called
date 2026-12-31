@@ -1,11 +1,24 @@
 /** Talks to the computer that lives in the future, over Fly's private network. */
-import type { FileRead, RepairRequest, RoundEvent, RoundReport, TestResult } from '../types.ts';
+import type { FileRead, RepairRequest, RoundEvent, RoundReport, ShopWindow, TestResult } from '../types.ts';
 
 const BASE = process.env.TC_AHEAD_URL ?? 'http://rounds--ahead.sprite.internal';
 
 const SCRATCH = process.env.TC_SCRATCH_URL ?? 'http://rounds--scratch.sprite.internal';
 
-export const slugOf = (repo: string) => repo.toLowerCase().replace('/', '--');
+/** One name on the other computer for each thing being watched. */
+export const slugOf = (repo: string, folder?: string) => [repo.toLowerCase(), folder?.toLowerCase()].filter(Boolean).join('--').replaceAll('/', '--');
+
+/**
+ * Asks again if the line drops before there is any answer, for up to about eight seconds. A computer
+ * that jumps three years ahead can look as if nobody has used it for three years, and be put to
+ * sleep in the middle of a visit. It wakes in about two. Nothing asked this way does harm twice.
+ */
+export async function ask(url: string, init: RequestInit & { body?: string } = {}, patience = 20_000, tries = 7): Promise<Response> {
+  for (let i = 1; ; i++) {
+    try { return await fetch(url, { ...init, signal: patience ? AbortSignal.timeout(patience) : null }); }
+    catch (e) { if (i === tries || (e as Error).name === 'TimeoutError') throw e; await new Promise((r) => setTimeout(r, Math.min(2000, 100 * 2 ** i))); }
+  }
+}
 
 export async function send(slug: string, sha: string, code: ReadableStream<Uint8Array>): Promise<void> {
   const res = await fetch(`${BASE}/repos/${slug}?sha=${sha}`, { method: 'PUT', body: code, duplex: 'half' } as RequestInit);
@@ -14,7 +27,7 @@ export async function send(slug: string, sha: string, code: ReadableStream<Uint8
 
 /** Every request carries the true time, because the other computer cannot know it. */
 async function* stream(path: string, body: object, base = BASE): AsyncGenerator<RoundEvent> {
-  const res = await fetch(base + path, { method: 'POST', body: JSON.stringify({ ...body, trueNow: Date.now() }) });
+  const res = await ask(base + path, { method: 'POST', body: JSON.stringify({ ...body, trueNow: Date.now() }) }, 0);
   if (!res.body) throw new Error('No answer from the other computer.');
   let rest = '';
   for await (const chunk of res.body.pipeThrough(new TextDecoderStream() as unknown as ReadableWritablePair<string, Uint8Array>)) {
@@ -30,7 +43,7 @@ async function finish(events: AsyncGenerator<RoundEvent>, watch?: (e: RoundEvent
   return last;
 }
 
-export async function round(req: { slug: string; repo: string; sha: string; trips?: number[]; command?: string }, watch?: (e: RoundEvent) => void): Promise<RoundReport> {
+export async function round(req: { slug: string; folder?: string; repo: string; sha: string; trips?: number[]; command?: string }, watch?: (e: RoundEvent) => void): Promise<RoundReport> {
   const last = await finish(stream('/rounds', req), watch);
   if (last?.type !== 'report') throw new Error('The round ended without a report.');
   return last.report;
@@ -44,8 +57,21 @@ export const days = (slug: string, from: number, count: number) => stream('/days
 /** Strangers' code goes to a different computer, one with nothing on it and no way out. */
 export const line = (code: string) => stream('/lines', { code }, SCRATCH);
 
-export async function readFiles(slug: string, paths: string[]): Promise<FileRead[]> {
-  const res = await fetch(`${BASE}/files`, { method: 'POST', body: JSON.stringify({ slug, paths }) });
+/** Looks in the bakery's window on a given day. */
+export async function shop(at: number, mended = false): Promise<ShopWindow> {
+  const res = await ask(`${BASE}/shop`, { method: 'POST', body: JSON.stringify({ at, mended, trueNow: Date.now() }) }, 25_000);
+  const view = await res.json() as ShopWindow & { type?: string; message?: string };
+  if (view.type === 'error') throw new Error(view.message);
+  return view;
+}
+
+export async function mendShop(edits: { path: string; content: string }[]): Promise<void> {
+  const res = await fetch(`${BASE}/shop/mend`, { method: 'POST', body: JSON.stringify({ edits, trueNow: Date.now() }) });
+  if (!res.ok) throw new Error(((await res.json()) as { message: string }).message);
+}
+
+export async function readFiles(slug: string, folder: string | undefined, paths: string[]): Promise<FileRead[]> {
+  const res = await ask(`${BASE}/files`, { method: 'POST', body: JSON.stringify({ slug, folder, paths }) });
   if (!res.ok) throw new Error(await res.text());
   return await res.json() as FileRead[];
 }
@@ -58,5 +84,5 @@ export async function repair(req: RepairRequest, watch?: (e: RoundEvent) => void
 
 /** While it is on a trip its clock says where it is, not where it lives. */
 export async function theirClock(): Promise<{ now: number; livesAheadDays: number; travelling: boolean }> {
-  return await (await fetch(`${BASE}/clock`, { signal: AbortSignal.timeout(20_000) })).json() as { now: number; livesAheadDays: number; travelling: boolean };
+  return await (await ask(`${BASE}/clock`)).json() as { now: number; livesAheadDays: number; travelling: boolean };
 }

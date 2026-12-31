@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Limiter } from '../src/here/limiter.ts';
-import { group, speak, when, write } from '../src/here/words.ts';
+import { group, when, write } from '../src/here/words.ts';
 import type { Finding } from '../src/types.ts';
 
 const at = (s: string) => Date.parse(s), now = at('2026-12-31T09:00:00Z');
@@ -20,10 +20,7 @@ test('uses the date in the code only when the runs agree with it', () => {
 
 test('writes a message with the date, the line and the time left', () => {
   const f = finding('a', '2027-04-18T21:06:20Z', '2027-04-18T21:06:31Z', { culprit: cookie });
-  assert.equal(write('salesforce/tough-cookie', [f, f], now), '2 tests in tough-cookie stop passing on 18 April 2027 at 21:06 UTC. It looks like the date in parser.ts, line 812. You have 108 days.');
-  const said = speak('salesforce/tough-cookie', [f], now, at('2027-01-07T09:00:00Z'));
-  assert.match(said, /^Hi\. It's me, calling from next week\. It's Thursday,? 7 January here\. A test in tough cookie stops/);
-  assert.doesNotMatch(said, /parser\.ts/);
+  assert.equal(write('tough-cookie', [f, f], now), '2 tests in tough-cookie stop passing on 18 April 2027 at 21:06 UTC. It looks like the date in parser.ts, line 812. You have 108 days.');
 });
 
 test('one visitor cannot hold the traveller', () => {

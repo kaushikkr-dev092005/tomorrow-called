@@ -22,7 +22,7 @@ const CELL = join(import.meta.dirname, 'cell.sh');
 export const REPORTERS = join(import.meta.dirname, 'reporters');
 
 export interface RoundOptions {
-  repo: string; sha: string; dir: string; workRoot: string;
+  repo: string; folder?: string; sha: string; dir: string; workRoot: string;
   suite: Suite; clock: MachineClock;
   /** How many days ahead the agent lives. */
   livesAhead: number;
@@ -140,8 +140,9 @@ export async function round(o: RoundOptions): Promise<RoundReport> {
     const why = days === o.livesAhead ? 'where it lives' : days < o.livesAhead ? 'on the way there' : 'a trip further on';
     const far = await runAt(o.clock.trueNow() + days * DAY, why);
     if (days === o.livesAhead) lived = far;
-    const known = new Set([...findings.map((f) => f.test.id), ...unstable]);
-    const suspects = [...healthy].filter((id) => outcome(far, id) === 'fail' && !known.has(id)).map((id) => far.results.get(id)!);
+    // Something that broke for good is done with. Something that broke for a day may yet break for good.
+    const done = new Set([...findings.filter((f) => f.shape === 'for-good').map((f) => f.test.id), ...unstable]), passing = new Set(findings.filter((f) => f.shape === 'some-days').map((f) => f.test.id));
+    const suspects = [...healthy].filter((id) => outcome(far, id) === 'fail' && !done.has(id) && (!passing.has(id) || outcome(previous, id) === 'pass')).map((id) => far.results.get(id)!);
     if (suspects.length) {
       const again = await runAt(far.at, 'does it fail again?', suspects);
       const today = await runAt(o.clock.trueNow(), 'does it still pass today?', suspects);
@@ -164,12 +165,13 @@ export async function round(o: RoundOptions): Promise<RoundReport> {
           const at = moment.before + later * DAY;
           if (!seen.some((r) => Math.abs(r.at - at) < DAY / 4 && outcome(r, test.id) !== 'skip')) seen.push(await runAt(at, 'and after that?', solid));
         }
-        const after = probed().filter((p) => p.at >= moment.before);
-        const culprit = findCulprit(o.dir, test.file, moment);
+        const after = probed().filter((p) => p.at >= moment.before), shape = after.some((p) => p.outcome === 'pass') ? 'some-days' : 'for-good';
+        if (passing.has(test.id) && shape === 'some-days') continue; // the same bad day, come round again
+        const culprit = findCulprit(o.dir, test.file, moment, again.results.get(test.id)?.message ?? test.message);
         findings.push({
           ...(culprit ? { culprit } : {}),
           test: { ...test, message: again.results.get(test.id)?.message ?? test.message },
-          moment, shape: after.some((p) => p.outcome === 'pass') ? 'some-days' : 'for-good',
+          moment, shape,
           probes: probed().sort((a, b) => a.at - b.at),
         });
       }
@@ -182,7 +184,7 @@ export async function round(o: RoundOptions): Promise<RoundReport> {
     return { passed: n('pass'), failed: n('fail'), skipped: n('skip') };
   };
   return {
-    repo: o.repo, sha: o.sha, suite: o.suite.name, trueNow, aheadAt: lived!.at,
+    repo: o.repo, ...(o.folder ? { folder: o.folder } : {}), sha: o.sha, suite: o.suite.name, trueNow, aheadAt: lived!.at,
     home: count(home), ahead: count(lived!), findings, unstable: [...unstable],
     runs: counter.runs, ms: Number((process.hrtime.bigint() - started) / 1_000_000n),
   };

@@ -40,3 +40,13 @@ test('reads expiry dates inside certificates, sealed or as PEM', () => {
   writeFileSync(join(repo, 'ts/testdata/token.p7s'), der);
   assert.equal(findCulprit(repo, 'ts/a_test.go', { after: at('2029-03-18T09:59:57Z'), before: at('2029-03-18T10:00:01Z') })?.file, 'ts/testdata/token.p7s');
 });
+
+test('at New Year, points at last year written down, and not at a date in some other test', () => {
+  const repo = mkdtempSync(join(tmpdir(), 'tc-')); mkdirSync(join(repo, 'test')); mkdirSync(join(repo, 'src'));
+  writeFileSync(join(repo, 'test/other.test.ts'), "const ny = '2027-01-01T00:00:00Z'\n");
+  writeFileSync(join(repo, 'src/index.html'), '<p>\n<input value="new Date().getFullYear() === 2026">\n');
+  const newYear = { after: at('2026-12-31T23:59:58Z'), before: at('2027-01-01T00:00:00Z'), landmark: at('2027-01-01T00:00:00Z') };
+  const c = findCulprit(repo, 'test/page.test.ts', newYear, 'AssertionError [ERR_ASSERTION]: new Date().getFullYear() === 2026\n\nfalse !== true');
+  assert.deepEqual([c?.file, c?.line, c?.text], ['src/index.html', 2, '2026']);
+  assert.equal(findCulprit(repo, 'test/page.test.ts', { after: at('2027-05-01T00:00:00Z'), before: at('2027-05-01T00:00:03Z') }, 'nothing to go on'), undefined);
+});

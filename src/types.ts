@@ -32,6 +32,8 @@ export interface Finding {
 
 export interface RoundReport {
   repo: string;
+  /** Set when only part of the repository is watched. */
+  folder?: string;
   sha: string;
   suite: string;
   trueNow: number;
@@ -56,13 +58,15 @@ export type RoundEvent =
   | { type: 'day'; at: number; passed: number; failed: number }
   | ({ type: 'line' } & LineResult)
   | { type: 'heard'; text: string; at?: number }
-  | { type: 'voice'; mp3: string }
+  | { type: 'shop'; at: number; view: ShopWindow }
+  | { type: 'say'; text: string; mp3?: string }
   | { type: 'error'; message: string };
 
 export interface FileRead { path: string; content: string }
 
 export interface RepairRequest {
   slug: string;
+  folder?: string;
   edits: { path: string; content: string }[];
   /** Tests the change is meant to fix. */
   tests: string[];
@@ -82,3 +86,10 @@ export type LineResult =
   | { verdict: 'holds'; until: number }
   | { verdict: 'false-today' }
   | { verdict: 'error'; message: string };
+
+export interface Check { ok: boolean; error?: string }
+
+/** The bakery as its own server describes it, or the error it gave instead. */
+export type ShopWindow =
+  | { now: string; loaves: { name: string; shape: string; cents: number }[]; saleDaysLeft: number | null; soldLastYear: number; cards: Check; orders: Check; error?: undefined }
+  | { now: string; error: string };

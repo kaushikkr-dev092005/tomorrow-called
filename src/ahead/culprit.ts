@@ -10,7 +10,8 @@ import type { Culprit, Moment } from '../types.ts';
 
 const DAY = 86_400_000, SECOND = 1000;
 const SKIP = new Set(['node_modules', '.git', '.venv', 'dist', 'build', 'vendor', 'target', 'coverage', '__pycache__']);
-const TEXT = /\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|json|ya?ml|toml|txt|md|ini|cfg|sql|html|xml|csv|snap|http)$/i;
+/** Notes such as a README are left out. They describe dates, and nothing runs them. */
+const TEXT = /\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|json|ya?ml|toml|txt|ini|cfg|sql|html|xml|csv|snap|http)$/i;
 const SEALED = /\.(?:pem|crt|cer|der|p7s|p7b|p12|pfx|key|sig)$/i;
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
@@ -71,9 +72,12 @@ export function fits(d: DateLiteral, m: Moment): number | undefined {
   return undefined;
 }
 
-export function findCulprit(repo: string, testFile: string | undefined, moment: Moment): Culprit | undefined {
+const OTHER_TEST = /(?:[._-](?:test|spec)\.[^/]+|(?:^|\/)test_[^/]+\.py)$/i;
+
+export function findCulprit(repo: string, testFile: string | undefined, moment: Moment, message = ''): Culprit | undefined {
+  const files: { file: string; source: string }[] = [];
   let best: (Culprit & { score: number }) | undefined, budget = 4000;
-  const here = testFile?.split('/').slice(0, -1).join('/') ?? '';
+  const here = testFile?.split('/').slice(0, -1).join('/').replace(/^\.$/, '') ?? '';
   const visit = (dir: string) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       if (budget <= 0) return;
@@ -83,7 +87,10 @@ export function findCulprit(repo: string, testFile: string | undefined, moment: 
       if (!e.isFile() || !(sealed || TEXT.test(e.name)) || statSync(path).size > 2_000_000) continue;
       budget--;
       const file = relative(repo, path).replaceAll('\\', '/');
+      // A date in some other test can't be what broke this one.
+      if (file !== testFile && OTHER_TEST.test(file)) continue;
       const raw = readFileSync(path), source = sealed ? '' : raw.toString('utf8');
+      if (source) files.push({ file, source });
       for (const d of sealed ? sealedDates(raw) : [...dateLiterals(source), ...(source.includes('-----BEGIN') ? sealedDates(raw) : [])]) {
         const fit = fits(d, moment);
         if (fit === undefined) continue;
@@ -93,7 +100,20 @@ export function findCulprit(repo: string, testFile: string | undefined, moment: 
     }
   };
   try { visit(repo); } catch { /* an unreadable folder only costs us the hint */ }
-  if (!best) return undefined;
+  if (!best) return oldYear(files, testFile, moment, message);
   const { score: _, ...culprit } = best;
   return culprit;
+}
+
+/** What breaks at New Year is often just last year's number, written down: `=== 2026`. */
+function oldYear(files: { file: string; source: string }[], testFile: string | undefined, moment: Moment, message: string): Culprit | undefined {
+  const day = new Date(moment.landmark ?? NaN), next = new Date(+day + 14 * 3_600_000);
+  if (!moment.landmark || next.getUTCMonth() !== 0 || next.getUTCDate() > 2) return undefined;
+  const year = String(next.getUTCFullYear() - 1), whole = new RegExp(`(?<!\\d)${year}(?!\\d)`);
+  // The failure usually quotes the code. If that exact text is in a file, that is the place.
+  const quoted = message.split('\n').filter((l) => whole.test(l)).map((l) => l.replace(/^.*?(?:Error\b[^:]*|FAIL\S*):\s*/, '').trim()).filter((q) => q.length >= 10);
+  const at = (file: string, source: string, index: number): Culprit => ({ file, line: source.slice(0, index).split('\n').length, text: year, at: moment.landmark! });
+  for (const q of quoted) for (const f of files) { const i = f.source.indexOf(q); if (i >= 0) return at(f.file, f.source, i); }
+  const own = files.find((f) => f.file === testFile), i = own ? own.source.search(whole) : -1;
+  return own && i >= 0 ? at(own.file, own.source, i) : undefined;
 }

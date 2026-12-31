@@ -45,7 +45,8 @@ export function parseJest(text: string, repo: string): TestResult[] {
   }));
 }
 
-export function parseGo(output: string): TestResult[] {
+/** `file` is the package's folder, ending in a slash, because Go names packages and not files. */
+export function parseGo(output: string, module = ''): TestResult[] {
   const logs = new Map<string, string>();
   const results: TestResult[] = [];
   for (const line of output.split('\n')) {
@@ -58,7 +59,7 @@ export function parseGo(output: string): TestResult[] {
     if (e.Action === 'output') logs.set(id, ((logs.get(id) ?? '') + e.Output).slice(-4000));
     if (e.Test.includes('/')) continue;
     if (e.Action === 'pass' || e.Action === 'fail' || e.Action === 'skip') {
-      results.push({ id, file: e.Package, outcome: e.Action, message: e.Action === 'fail' ? logs.get(id) : undefined });
+      results.push({ id, file: `${(e.Package ?? '').replace(module, '').replace(/^\//, '') || '.'}/`, outcome: e.Action, message: e.Action === 'fail' ? logs.get(id) : undefined });
     }
   }
   return merge(results);
@@ -97,9 +98,9 @@ export function detect(repo: string, reporters: string, custom?: string): Suite 
     name: 'go test',
     prepare: [sh('go mod download && go test -count=1 -run "^$" ./... >/dev/null 2>&1 || true')],
     command: (only) => only
-      ? sh(`go test -json -count=1 -run '^(${only.map((t) => t.id.split('.').at(-1)).join('|')})$' ${quote(files(only))}`)
+      ? sh(`go test -json -count=1 -run '^(${only.map((t) => t.id.split('.').at(-1)).join('|')})$' ${quote(files(only).map((f) => `./${f.slice(0, -1)}`))}`)
       : sh('go test -json -count=1 ./...'),
-    parse: ({ output }) => parseGo(output),
+    parse: ({ output }) => parseGo(output, /^module\s+(\S+)/m.exec(read(join(repo, 'go.mod')))?.[1]),
   };
 
   if (['pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt', 'pytest.ini'].some(has)) return {
