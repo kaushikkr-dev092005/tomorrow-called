@@ -41,3 +41,18 @@ test('asks again when the line drops before an answer, but not for ever', async 
   drops = 99; asked = 0; await assert.rejects(ask(url, { method: 'POST', body: '{}' }, 5000, 3)); assert.equal(asked, 3);
   server.close();
 });
+
+test('sends the whole project again when an upload is cut off', async () => {
+  let uploads = 0; const got: number[] = [];
+  const server = createServer((req, res) => {
+    if (req.url === '/clock') return void res.end('{}');
+    uploads++; let size = 0; req.on('error', () => {});
+    if (uploads === 1) return void req.once('data', () => req.socket.destroy());
+    req.on('data', (d: Buffer) => { size += d.length; }).on('end', () => { got.push(size); res.end('{"ok":true}'); });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r)); process.env.TC_AHEAD_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const { send } = await import(`../src/here/ahead.ts?${'again'}`) as typeof import('../src/here/ahead.ts');
+  await send('a--b', 'abc', async () => new Blob([new Uint8Array(300_000)]).stream() as ReadableStream<Uint8Array>);
+  assert.equal(uploads, 2); assert.deepEqual(got, [300_000]);
+  server.closeAllConnections(); server.close();
+});

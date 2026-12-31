@@ -20,7 +20,7 @@ export class Agent {
   async round(w: Watched, watch?: (e: RoundEvent) => void, code?: { sha: string; archive: ReadableStream<Uint8Array> }): Promise<Message[]> {
     const repo = code ? { name: w.name, sha: code.sha } : await github.getRepo(w.name), key = keyOf({ ...w, name: repo.name }), slug = ahead.slugOf(repo.name, w.folder);
     watch?.({ type: 'step', text: `Sending ${key} ahead` });
-    await ahead.send(slug, repo.sha, code?.archive ?? await github.archive(repo as github.Repo));
+    await ahead.send(slug, repo.sha, async () => code?.archive ?? await github.archive(repo as github.Repo), code ? 1 : 3);
     const report = await ahead.round({ slug, repo: key, sha: repo.sha, trips: w.trips, ...(w.folder ? { folder: w.folder } : {}), ...(w.command ? { command: w.command } : {}) }, watch);
     this.store.addRound(report);
 

@@ -45,14 +45,17 @@ function restSoon(clock: MachineClock) {
 interface RoundRequest { slug: string; folder?: string; repo: string; sha: string; trueNow: number; trips?: number[]; command?: string; tz?: string; timeoutSec?: number }
 
 async function receive(slug: string, sha: string, req: IncomingMessage) {
-  const dir = join(ROOT, 'repos', slug);
-  await exec('sudo', ['-n', 'rm', '-rf', dir]);
-  mkdirSync(dir, { recursive: true });
-  const tar = spawn('tar', ['-xz', '--strip-components=1', '--no-same-owner', '-C', dir], { stdio: ['pipe', 'ignore', 'inherit'] });
+  // Unpacked beside the old copy, which stays in use until all of the new one has arrived.
+  const dir = join(ROOT, 'repos', slug), next = `${dir}.new`;
+  await exec('sudo', ['-n', 'rm', '-rf', next]);
+  mkdirSync(next, { recursive: true });
+  const tar = spawn('tar', ['-xz', '--strip-components=1', '--no-same-owner', '-C', next], { stdio: ['pipe', 'ignore', 'inherit'] });
   const closed = new Promise<number>((r) => tar.on('close', (c) => r(c ?? 1)));
   await pipeline(req, tar.stdin);
   if (await closed) throw new Error('The archive could not be unpacked.');
-  await exec('sudo', ['-n', 'chown', '-R', 'traveller:', dir]);
+  await exec('sudo', ['-n', 'chown', '-R', 'traveller:', next]);
+  await exec('sudo', ['-n', 'rm', '-rf', dir]);
+  await exec('sudo', ['-n', 'mv', '-T', next, dir]);
   writeFileSync(join(ROOT, 'repos', `${slug}.json`), JSON.stringify({ sha, ready: false }));
 }
 

@@ -20,9 +20,23 @@ export async function ask(url: string, init: RequestInit & { body?: string } = {
   }
 }
 
-export async function send(slug: string, sha: string, code: ReadableStream<Uint8Array>): Promise<void> {
-  const res = await fetch(`${BASE}/repos/${slug}?sha=${sha}`, { method: 'PUT', body: code, duplex: 'half' } as RequestInit);
-  if (!res.ok) throw new Error(`The other computer would not take the code: ${await res.text()}`);
+/**
+ * Sends a project's code. The other computer is usually asleep when this starts, and an upload that
+ * begins while it is waking gets cut off, so it is woken first. `open` starts the archive from the
+ * beginning, because half of one is no use for a second try.
+ */
+export async function send(slug: string, sha: string, open: () => Promise<ReadableStream<Uint8Array>>, tries = 3): Promise<void> {
+  for (let i = 1; ; i++) {
+    let why: string;
+    try {
+      await theirClock();
+      const res = await fetch(`${BASE}/repos/${slug}?sha=${sha}`, { method: 'PUT', body: await open(), duplex: 'half' } as RequestInit);
+      if (res.ok) return;
+      why = await res.text();
+    } catch (e) { why = (e as Error).message; }
+    if (i >= tries) throw new Error(`The other computer would not take the code: ${why}`);
+    await new Promise((r) => setTimeout(r, 1500 * i));
+  }
 }
 
 /** Every request carries the true time, because the other computer cannot know it. */
