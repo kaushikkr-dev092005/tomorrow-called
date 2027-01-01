@@ -12,6 +12,9 @@ import type { RoundEvent } from '../types.ts';
 /** The bakery in this repository. It is the one shop people can look at through the window. */
 const isBakery = (w: Watched) => w.folder === 'shop' && w.name.endsWith('/tomorrow-called');
 
+/** One change mends a whole project, so it also answers for a problem that went away and came back, if it was tried at that very moment. */
+export const provenAt = (fix: { checks: { at: number; failed: number }[] }, moment: number) => fix.checks.some((c) => Math.abs(c.at - moment) < 60_000 && c.failed === 0);
+
 export class Agent {
   store: Store;
   constructor(store: Store) { this.store = store; }
@@ -20,7 +23,7 @@ export class Agent {
   async round(w: Watched, watch?: (e: RoundEvent) => void, code?: { sha: string; archive: ReadableStream<Uint8Array> }): Promise<Message[]> {
     const repo = code ? { name: w.name, sha: code.sha } : await github.getRepo(w.name), key = keyOf({ ...w, name: repo.name }), slug = ahead.slugOf(repo.name, w.folder);
     watch?.({ type: 'step', text: `Sending ${key} ahead` });
-    await ahead.send(slug, repo.sha, async () => code?.archive ?? await github.archive(repo as github.Repo), code ? 1 : 3);
+    await ahead.send(slug, repo.sha, code?.archive ?? await github.archive(repo as github.Repo));
     const report = await ahead.round({ slug, repo: key, sha: repo.sha, trips: w.trips, ...(w.folder ? { folder: w.folder } : {}), ...(w.command ? { command: w.command } : {}) }, watch);
     this.store.addRound(report);
 
@@ -29,7 +32,7 @@ export class Agent {
       const id = createHash('sha256').update([key, ...findings.map((f) => f.test.id).sort()].join('\n')).digest('hex').slice(0, 12), old = this.store.message(id);
       return {
         id, repo: key, project: titleOf(w), sha: repo.sha, calledAt: report.trueNow, calledFrom: report.aheadAt, breaksAt: when(findings[0]!), findings,
-        text: write(titleOf(w), findings, report.trueNow), ...(stands && old?.fix ? { fix: old.fix } : {}),
+        text: write(titleOf(w), findings, report.trueNow), ...(stands && (old?.fix || provenAt(standing, findings[0]!.moment.before)) ? { fix: old?.fix ?? standing } : {}),
       };
     });
     for (const m of messages) this.store.save(m);

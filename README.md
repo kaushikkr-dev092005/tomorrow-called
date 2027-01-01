@@ -2,7 +2,7 @@
 
 **My agent lives one week in the future. When something is going to break, it rings.**
 
-### [Pick up the phone](https://here-calrs.sprites.app) · [Watch the film](docs/film.mp4)
+### [Pick up the phone](https://here-calrs.sprites.app) · [Watch the film](docs/film.mp4) · [Unedited walk-through](docs/walkthrough.mp4)
 
 ![A red telephone on a green desk in window light, ringing. Its screen says: incoming call, next week.](src/web/card.jpg)
 
@@ -28,6 +28,7 @@ Built for Fly.io Hack-mas 2026.
 | [theupdateframework/go-tuf](https://github.com/theupdateframework/go-tuf) | 2 tests stop passing | 1 January 2030. I found no earlier report |
 | [notaryproject/notation-core-go](https://github.com/notaryproject/notation-core-go) | 1 test stops passing | 18 March 2029, 10:00 UTC, when a certificate runs out. I found no earlier report |
 | This page | The example said `=== 2026`, whatever the year | Midnight on New Year’s Eve. It caught it [thirteen hours before](lab/evidence/our-own-page.json) |
+| Itself | It looked 425 days ahead, which was leap day on 31 December and the day after it on 1 January | The morning of 1 January 2027, when a finding went missing. Now it always visits the next 29 February |
 | [The bakery](shop/), our own sample | Five mistakes left in on purpose | It found all five, to the second |
 
 It has also lived through all 365 days of 2027, before 2027 began.
@@ -102,7 +103,7 @@ npm run typecheck
 bash deploy/try.sh     # your version, running privately beside the public one
 ```
 
-`src/ahead` runs in the future, `src/here` runs today, `src/web` is the page and `shop` is the bakery. `lab/clock-probe.sh` checks whether a computer will let you move its clock. `docs` is a recording of the page that works with nothing behind it, made by `lab/record.py` and `lab/backup.mjs`.
+`src/ahead` runs in the future, `src/here` runs today, `src/web` is the page and `shop` is the bakery. `lab/clock-probe.sh` checks whether a computer will let you move its clock. The film is animated, but the page inside it is the real one. Its voices, music and sounds are made with [ElevenLabs](https://elevenlabs.io). `docs` is a recording of the page that works with nothing behind it, made by `lab/record.py` and `lab/backup.mjs`.
 
 ## What it can't do
 
@@ -120,4 +121,4 @@ bash deploy/try.sh     # your version, running privately beside the public one
 
 What's different here is that the whole computer goes, and that you can ring it up.
 
-The voices are AI, by [Deepgram](https://deepgram.com). MIT licence.
+The voices on the page are AI, by [Deepgram](https://deepgram.com). MIT licence.

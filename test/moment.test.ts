@@ -53,3 +53,10 @@ test('reads dates in the forms people write them', () => {
   for (const d of ['2027-01-03', '2027-01-05']) assert.ok(found.includes(at(d)), d);
   assert.ok(found.includes(1799000000000));
 });
+
+test('always knows the way to the next leap day', async () => {
+  const { toLeapDay } = await import('../src/ahead/round.ts'), on = (day: string) => new Date(Date.parse(day) + toLeapDay(Date.parse(day)) * 86_400_000).toISOString().slice(0, 10);
+  assert.equal(toLeapDay(Date.parse('2026-12-31T01:00:00Z')), 425); assert.equal(toLeapDay(Date.parse('2027-01-01T01:00:00Z')), 424);
+  for (const day of ['2026-12-31T23:59:00Z', '2027-01-01T00:00:00Z', '2027-07-04T12:00:00Z', '2028-02-28T23:00:00Z']) assert.equal(on(day), '2028-02-29', day);
+  assert.equal(on('2028-02-29T10:00:00Z'), '2032-02-29'); assert.equal(on('2097-01-01T00:00:00Z'), '2104-02-29');
+});

@@ -1,8 +1,10 @@
 // Builds docs/, a copy of the page for GitHub Pages that plays back a recording.   node lab/backup.mjs <recording.tar.gz>
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 const root = new URL('../', import.meta.url), at = (p) => new URL(p, root), docs = at('docs/');
-rmSync(at('docs/'), { recursive: true, force: true }); mkdirSync(at('docs/recorded/'), { recursive: true });
+// The films live in docs/ too, and are kept.
+for (const f of existsSync(at('docs/')) ? readdirSync(at('docs/')) : []) if (!/^(?:film|walkthrough)\./.test(f)) rmSync(at(`docs/${f}`), { recursive: true, force: true });
+mkdirSync(at('docs/recorded/'), { recursive: true });
 cpSync(at('src/web/'), docs, { recursive: true, filter: (p) => !/desk\.(?:html|js)$/.test(p) });
 cpSync(at('lab/replay.js'), at('docs/replay.js'));
 writeFileSync(at('docs/recorded/r.tgz'), readFileSync(process.argv[2])); execFileSync('tar', ['-xzf', 'r.tgz'], { cwd: at('docs/recorded/') }); rmSync(at('docs/recorded/r.tgz')); writeFileSync(at('docs/.nojekyll'), '');

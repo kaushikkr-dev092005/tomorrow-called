@@ -21,21 +21,22 @@ export async function ask(url: string, init: RequestInit & { body?: string } = {
 }
 
 /**
- * Sends a project's code. The other computer is usually asleep when this starts, and an upload that
- * begins while it is waking gets cut off, so it is woken first. `open` starts the archive from the
- * beginning, because half of one is no use for a second try.
+ * Sends a project's code. The other computer may be asleep, or be put to sleep at any moment, and an
+ * upload that is under way then is cut off. So all of it is fetched first, which makes sending it a
+ * matter of a quarter of a second, and it is sent again for as long as a nap could last.
  */
-export async function send(slug: string, sha: string, open: () => Promise<ReadableStream<Uint8Array>>, tries = 3): Promise<void> {
+export async function send(slug: string, sha: string, code: ReadableStream<Uint8Array>, tries = 7): Promise<void> {
+  const body = new Uint8Array(await new Response(code as BodyInit).arrayBuffer());
   for (let i = 1; ; i++) {
     let why: string;
     try {
       await theirClock();
-      const res = await fetch(`${BASE}/repos/${slug}?sha=${sha}`, { method: 'PUT', body: await open(), duplex: 'half' } as RequestInit);
+      const res = await fetch(`${BASE}/repos/${slug}?sha=${sha}`, { method: 'PUT', body, signal: AbortSignal.timeout(60_000) });
       if (res.ok) return;
       why = await res.text();
     } catch (e) { why = (e as Error).message; }
     if (i >= tries) throw new Error(`The other computer would not take the code: ${why}`);
-    await new Promise((r) => setTimeout(r, 1500 * i));
+    await new Promise((r) => setTimeout(r, Math.min(5000, 400 * 2 ** i)));
   }
 }
 

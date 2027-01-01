@@ -117,6 +117,19 @@ export async function live(o: Omit<RoundOptions, 'livesAhead' | 'trips' | 'repo'
   }
 }
 
+/**
+ * How many days it is to the next 29 February. Some code is wrong on that one day and no other, and
+ * trips of a fixed length only ever land on it by luck: 425 days found it on 31 December 2026, and
+ * walked straight past it the morning after.
+ */
+export function toLeapDay(now: number): number {
+  const today = Math.floor(now / DAY);
+  for (let year = new Date(now).getUTCFullYear(); ; year++) {
+    const day = Date.UTC(year, 1, 29) / DAY;
+    if (new Date(day * DAY).getUTCMonth() === 1 && day > today) return day - today;
+  }
+}
+
 export async function round(o: RoundOptions): Promise<RoundReport> {
   const started = process.hrtime.bigint();
   const trueNow = o.clock.trueNow();
@@ -134,7 +147,7 @@ export async function round(o: RoundOptions): Promise<RoundReport> {
   // Some bugs only bite on a Saturday or on the 1st. Jumping straight to next week
   // would step over them, so a quick suite walks there one day at a time.
   const onTheWay = home.ms < QUICK_MS ? Array.from({ length: Math.max(0, o.livesAhead - 1) }, (_, i) => i + 1) : [];
-  const stops = [...onTheWay, o.livesAhead, ...o.trips.filter((d) => d > o.livesAhead).sort((a, b) => a - b)];
+  const further = [...new Set([...o.trips, toLeapDay(trueNow)])].filter((d) => d > o.livesAhead).sort((a, b) => a - b), stops = [...onTheWay, o.livesAhead, ...further];
 
   for (const days of stops) {
     const why = days === o.livesAhead ? 'where it lives' : days < o.livesAhead ? 'on the way there' : 'a trip further on';

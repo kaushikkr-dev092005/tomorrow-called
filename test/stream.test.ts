@@ -52,7 +52,7 @@ test('sends the whole project again when an upload is cut off', async () => {
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r)); process.env.TC_AHEAD_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const { send } = await import(`../src/here/ahead.ts?${'again'}`) as typeof import('../src/here/ahead.ts');
-  await send('a--b', 'abc', async () => new Blob([new Uint8Array(300_000)]).stream() as ReadableStream<Uint8Array>);
+  await send('a--b', 'abc', new Blob([new Uint8Array(300_000)]).stream() as ReadableStream<Uint8Array>);
   assert.equal(uploads, 2); assert.deepEqual(got, [300_000]);
   server.closeAllConnections(); server.close();
 });
