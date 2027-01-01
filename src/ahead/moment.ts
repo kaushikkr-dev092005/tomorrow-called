@@ -61,7 +61,8 @@ export async function pin(lo: number, hi: number, probe: Probe, opts: PinOptions
   let left = opts.maxProbes ?? 40;
   let halve = false;
 
-  const passes = async (at: number) => { left--; return (await probe(at)) !== 'fail'; };
+  // A skipped or absent test cannot confirm either side of a transition.
+  const check = async (at: number) => { left--; return probe(at); };
 
   while (hi - lo > resolution && left > 0) {
     const hint = takeInside(hints, lo, hi);
@@ -70,15 +71,22 @@ export async function pin(lo: number, hi: number, probe: Probe, opts: PinOptions
 
     if (target === undefined) {
       const mid = Math.floor((lo + hi) / 2);
-      if (await passes(mid)) lo = mid; else hi = mid;
+      const result = await check(mid);
+      if (result === 'skip') return { after: lo, before: hi };
+      if (result === 'pass') lo = mid; else hi = mid;
       continue;
     }
-    if (await passes(target)) { lo = target; continue; }
+    const result = await check(target);
+    if (result === 'skip') return { after: lo, before: hi };
+    if (result === 'pass') { lo = target; continue; }
     hi = target;
     // It fails at the landmark. If it passes just before, the landmark is the answer.
     const justBefore = target - slack;
     if (justBefore <= lo) break;
-    if (await passes(justBefore)) return { after: justBefore, before: target, landmark: target };
+    if (left <= 0) return { after: lo, before: hi };
+    const earlier = await check(justBefore);
+    if (earlier === 'skip') return { after: lo, before: hi };
+    if (earlier === 'pass') return { after: justBefore, before: target, landmark: target };
     hi = justBefore;
   }
   const landmark = roundest(lo, hi + 1, opts.zoneOffsetMin);

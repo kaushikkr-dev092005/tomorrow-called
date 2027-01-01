@@ -11,6 +11,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { callTarget } from './call-target.ts';
 import { Agent } from './agent.ts';
 import * as ahead from './ahead.ts';
 import { connected } from './connectors.ts';
@@ -57,7 +58,9 @@ const shown = () => new Map(store.watched().filter((w) => w.shown).map((w) => [k
 
 const publicMessage = (m: Message, confirmedBy?: string) => ({
   id: m.id, repo: m.repo, project: m.project, sha: m.sha, calledAt: m.calledAt, calledFrom: m.calledFrom, breaksAt: m.breaksAt, text: m.text, confirmedBy,
-  fix: m.fix && { summary: m.fix.summary, changes: m.fix.changes, checks: m.fix.checks, refused: m.fix.refused, model: m.fix.model, pullRequest: m.fix.pullRequest },
+  fix: m.fix && { verifiedSha: m.fix.verifiedSha,
+    // Numeric observations only. Never publish model prompts, rejected edits, stderr or refusal text.
+    attempts: m.repo.endsWith('/tomorrow-called/shop') ? m.fix.attempts : undefined, summary: m.fix.summary, changes: m.fix.changes, checks: m.fix.checks, refused: m.fix.refused, model: m.fix.model, pullRequest: m.fix.pullRequest },
   findings: m.findings.map((f) => ({ id: f.test.id, moment: f.moment, culprit: f.culprit, shape: f.shape })),
 });
 
@@ -65,7 +68,7 @@ const publicMessage = (m: Message, confirmedBy?: string) => ({
 const seen = new Map<string, { at: number; view: ShopWindow }>();
 async function look(day: number, mended: boolean, fresh: boolean): Promise<ShopWindow> {
   const key = `${day}|${mended}`, old = seen.get(key);
-  if (!fresh && old && Date.now() - old.at < 10 * 60_000) return old.view;
+  if (!mended && !fresh && old && Date.now() - old.at < 10 * 60_000) return old.view;
   const view = await ahead.shop(day, mended);
   if (seen.size > 6000) seen.clear();
   seen.set(key, { at: Date.now(), view });
@@ -77,11 +80,8 @@ const reachable = (t: number) => t >= Date.now() - DAY && t <= LAST_STOP;
 
 /** Rings a day: goes there, looks around, and says what it sees while it is still looking. */
 async function call(day: number, key: string | undefined, emit: (e: RoundEvent) => void) {
-  const now = Date.now(), open = shown(), w = open.get(key ?? '') ?? [...open.values()][0];
-  if (!w) throw new Error('There is nobody to ask.');
-  const repo = keyOf(w), message = store.messages().filter((m) => m.repo === repo).sort((a, b) => a.breaksAt - b.breaksAt)[0];
-  // On the very day something breaks, ring just after it has.
-  const at = message && Math.floor(message.breaksAt / DAY) === Math.floor(day / DAY) ? message.breaksAt + 60_000 : day, speak = await canSpeak();
+  const now = Date.now(), { watched: w, at, hit } = callTarget(shown(), store.messages(), day, key);
+  const speak = await canSpeak();
 
   const view = await ahead.shop(at);
   emit({ type: 'shop', at, view });
@@ -98,7 +98,12 @@ async function call(day: number, key: string | undefined, emit: (e: RoundEvent) 
   let seenTests: Tests | undefined;
   for await (const e of ahead.visit(ahead.slugOf(w.name, w.folder), at)) {
     if (e.type === 'error') throw new Error(e.message);
-    if (e.type === 'run') { emit(e); seenTests = { project: titleOf(w), passed: e.passed, failed: e.failed, ...(message && e.failed && at >= message.breaksAt ? { since: message.breaksAt } : {}) }; }
+    if (e.type === 'run') {
+      const result = { ...e, project: titleOf(w) };
+      emit(result);
+      seenTests = { project: result.project, passed: e.passed, failed: e.failed,
+        ...(hit && e.failed && at - hit.breaksAt === 60_000 ? { since: hit.breaksAt } : {}) };
+    }
   }
   if (seenTests) speakUp(tests(seenTests, at));
   for (const line of shopLines) speakUp(line);

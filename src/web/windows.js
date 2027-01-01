@@ -38,7 +38,7 @@ export class Windows {
     root.querySelector('.try').append(...days.map((t) => el('button', { type: 'button', onclick: () => { sound.wake(); this.glide(t); } }, fmt(t, { day: 'numeric', month: 'long', year: 'numeric' }))));
     const mend = root.querySelector('.mend'); mend.hidden = !canMend; mend.querySelector('input').addEventListener('change', (e) => { sound.wake(); this.#mended = e.target.checked; root.classList.toggle('mended', this.#mended); this.#look(true); });
     this.today.weather(now()); this.day = this.start; this.go(this.start + 7 * DAY, { quiet: true });
-    ask('today', {}).then(({ view }) => { this.today.show(view); root.querySelector('.today .found').replaceChildren(el('li', { class: 'fine' }, troubles(view).length ? troubles(view)[0][0] : 'Everything works.')); }).catch(() => {});
+    ask('today', {}).then(({ view }) => { this.today.show(view); root.querySelector('.today .found').replaceChildren(el('li', { class: 'fine' }, troubles(view).length ? troubles(view)[0][0] : 'All visible checks passed.')); }).catch(() => {});
   }
 
   place(t) { return Math.log1p(Math.max(0, t - this.start) / DAY / 7) / this.reach; }
@@ -66,15 +66,15 @@ export class Windows {
     this.#busy++; const turn = ++this.#turn, day = this.day;
     try {
       const got = await this.ask(iso(day), { mended: this.#mended, fresh });
-      if (turn > this.#shown) { this.#shown = turn; this.#show(got, day); }
-    } catch (e) { if (fresh) this.proof.textContent = e.message; }
+      if (turn === this.#turn && day === this.day) { this.#shown = turn; this.#show(got, day); }
+    } catch (e) { if (turn === this.#turn) this.proof.textContent = e.message; }
     this.#busy--; if (this.#wanted) { const w = this.#wanted; this.#wanted = undefined; this.#look(w.fresh); }
   }
 
   #show({ view, ms }, day) {
     const street = heard(view); if (this.street && street !== this.street) play[street](); this.street = street;
-    this.then.show(view); const wrong = troubles(view), text = JSON.stringify(wrong);
-    if (text !== this.said) { this.said = text; this.out.replaceChildren(...(wrong.length ? wrong.map(([what, said]) => el('li', {}, [what, el('code', {}, said)])) : [el('li', { class: 'fine' }, this.#mended ? 'Everything works, because the agent mended it.' : 'Everything works.')])); }
+    this.then.show(view); const wrong = troubles(view), text = JSON.stringify([this.#mended, wrong]);
+    if (text !== this.said) { this.said = text; this.out.replaceChildren(...(wrong.length ? wrong.map(([what, said]) => el('li', {}, [what, el('code', {}, said)])) : [el('li', { class: 'fine' }, this.#mended ? 'All visible checks passed on the repaired version.' : 'All visible checks passed.')])); }
     const clock = new Date(view.now); if (Math.abs(clock - day) < DAY) this.proof.textContent = `Its own clock said ${view.now.slice(0, 19).replace('T', ' ')} UTC.${ms ? ` It answered in ${ms} ms.` : ''}`;
   }
 }

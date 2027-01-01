@@ -98,12 +98,14 @@ export class Phone {
   #go() { const t = read(this.digits, this.now()); this.digits = ''; this.on.call(t); }
 
   /** Dials a date by itself, the way a speed-dial button does. */
-  async dial(t) {
-    if (this.state === 'calling' || this.state === 'talking') return;
+  async dial(t, repo) {
+    if (this.state === 'calling' || this.state === 'talking') { this.down(); this.on.hangUp(); }
+    if (this.autoDial) return;
+    this.autoDial = true;
     sound.wake(); this.quiet(); clearTimeout(this.waiting); this.ready(); this.set('dialling');
     const d = new Date(t), parts = { day: String(d.getUTCDate()).padStart(2, '0'), month: String(d.getUTCMonth() + 1).padStart(2, '0'), year: String(d.getUTCFullYear()) };
     for (const c of ORDER.map((p) => parts[p]).join('')) { this.press(c); clearTimeout(this.waiting); await wait(calm.matches ? 0 : 92); }
-    await wait(140); this.digits = ''; this.on.call(t);
+    await wait(140); this.autoDial = false; this.digits = ''; this.on.call(t, repo);
   }
 
   calling(t) { this.set('calling'); this.hint(''); this.up(); this.lcd.show('CALLING', short(t)); return this.keep(sound.ringing()); }

@@ -55,7 +55,7 @@ h1 span { display: block; }
 .slip .note { min-height: 8.4rem; font-size: 1.6rem; line-height: 1.68rem; background: repeating-linear-gradient(transparent 0 calc(1.68rem - 1.5px), #211a1b4d calc(1.68rem - 1.5px) 1.68rem); overflow-wrap: anywhere; }
 .note span { opacity: 0; } .note span.on { opacity: 1; transition: opacity .14s; }
 .slip > footer { display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-size: .88rem; font-stretch: 88%; }
-.slip details { font-size: .88rem; font-stretch: 90%; } .slip summary { cursor: pointer; font-weight: 650; width: max-content; } .slip details ul { list-style: none; padding: .5rem 0 0; display: grid; gap: .4rem; }
+.slip details { font-size: .88rem; font-stretch: 90%; } .slip summary { cursor: pointer; font-weight: 650; max-width: 100%; overflow-wrap: anywhere; } .slip details code { overflow-wrap: anywhere; } .slip details ul { list-style: none; padding: .5rem 0 0; display: grid; gap: .4rem; }
 
 /* ---- The telephone. One --u is a 440th of its width. ---- */
 .phone { grid-area: 1 / 3 / 3 / 4; align-self: end; position: relative; aspect-ratio: 440 / 486; container-type: inline-size; z-index: 2; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
@@ -161,6 +161,14 @@ form { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin-top: 1.
   .desk { grid-template-columns: minmax(0, 1fr) 19rem min(27rem, 58svh); } .pile .slip { gap: .26rem; padding-block: .8rem .7rem; } .pile .slip .note { min-height: 6.72rem; } .pile .field { min-height: 1.45rem; } .pile .ticks span { height: 1.2rem; }
   .beside { top: calc(66 * var(--u)); rotate: -12deg; font-size: 2.2rem; } .phone:not([data-state='ringing']) .beside { top: calc(17 * var(--u)); right: calc(100% + 66 * var(--u)); rotate: -7deg; font-size: 1.85rem; max-width: 7rem; }
 }
+/* Keep the chalk hint clear of the title and the growing message slip. */
+@media (min-width: 1141px) {
+  .phone .beside, .phone:not([data-state='ringing']) .beside {
+    left: auto; right: 8%; top: calc(-76 * var(--u)); white-space: nowrap;
+    rotate: -5deg; max-width: none; font-size: 2rem;
+  }
+  .beside::after { rotate: 108deg; right: -1.9rem; top: 1.45rem; }
+}
 @media (max-width: 1140px) {
   .desk { grid-template: auto auto auto / minmax(0, 1fr) minmax(0, 1fr); min-height: 0; row-gap: 2rem; } h1 { font-size: 22.6vw; } .pitch { grid-area: 2 / 1 / 3 / 3; grid-template-columns: 1fr auto; align-items: center; }
   .phone { grid-area: 3 / 2; width: 100%; max-width: 27rem; justify-self: end; margin-top: 2.5rem; } .beside { right: auto; left: 50%; top: calc(-62 * var(--u)); translate: -50% 0; rotate: -4deg; text-align: center; max-width: none; white-space: nowrap; font-size: 2.1rem; } .beside::after { display: none; } .pile { grid-area: 3 / 1; justify-self: center; width: min(100%, 21rem); }
@@ -179,4 +187,39 @@ form { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin-top: 1.
   [data-state=ringing] .handset { animation: jolt 2.6s infinite; } @keyframes jolt { 0%, 44%, 100% { transform: none; } 3%, 11%, 19%, 27%, 35% { transform: translate(-1px, -3px) rotate(-1.5deg); } 7%, 15%, 23%, 31%, 39% { transform: translate(1px, -2px) rotate(1.4deg); } }
   [data-state=ringing] .rings { animation: rings 2.6s infinite; } @keyframes rings { 0%, 46%, 100% { opacity: 0; } 4%, 42% { opacity: .95; } 14%, 28% { opacity: .5; } }
   .fall > * { animation: fall var(--t) var(--d) linear infinite; } @keyframes fall { from { translate: 0 -20px; } to { translate: var(--x) 640px; } }
+}
+
+/* A folded bakery receipt. All outcomes are also written in words. */
+.jump { font-weight: 700; justify-self: start; font-size: .98rem; color: #fff1bf; }
+#repair { scroll-margin-top: .75rem; }
+.case-header { display: grid; grid-template-columns: 1.3fr 1fr; gap: 1.4rem 4vw; align-items: end; }
+.case-code { color: #ffcfaa; letter-spacing: .08em; font: .78rem/1.4 ui-monospace,monospace; margin-bottom: .65rem; }
+.case-paper { background: var(--paper); color: var(--print); margin: 1.45rem 0 1rem; padding: clamp(1rem,2.4vw,2rem); box-shadow: 0 .8rem 1.8rem -.8rem #082e28; }
+.case-caption { font-weight: 660; font-size: 1.1rem; }
+.case-dates,.case-foot { display:flex; flex-wrap:wrap; gap:.5rem; margin:1rem 0; }
+.case-dates button { padding:.52rem .72rem; font-size:.9rem; border:1px solid #bbbfad; }
+.case-dates button[aria-pressed=true] { color:white; background:#114d41; border-color:#114d41; }
+.case-pair { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap:1.8rem; }
+.case-pair article { padding:1rem 0; border-block:1px dashed #928572; }
+.case-pair h3 { line-height:1.12; font-stretch:80%; font-size:clamp(1.25rem,2.5vw,2rem); margin-bottom:.75rem; }
+.check-row,.case-foot { justify-content:space-between; align-items:baseline; }
+.check-row { display:flex; flex-wrap:wrap; gap:.2rem; margin:.3rem 0; }
+.rolls { display:grid; grid-template-columns:repeat(6,1fr); gap:.22rem; margin:.8rem 0; }
+.rolls span { font: .87rem/2.5 ui-monospace,monospace; text-align:center; background:#e1eee6; }
+.case-bad .rolls span { background:#ffdad5; }
+.case-verdict { font: 700 1.2rem/1.35 Archivo,sans-serif; color:#135747; }
+.case-bad .case-verdict { color:#ab2d21; }
+#repair details { margin-top:1rem; }
+#repair summary { font-weight:660; cursor:pointer; }
+#repair pre { margin:.8rem 0; white-space:pre-wrap; overflow-wrap:anywhere; font: .83rem/1.5 ui-monospace,monospace; }
+.case-foot { font-size:.9rem; margin-bottom:0; }
+.case-foot span { max-width: 44rem; }
+.case-foot a { color:var(--pen); font-weight:660; }
+#go-june { text-decoration:underline; text-underline-offset:.22em; margin-top:.75rem; padding:.4rem 0; }
+#repair :focus-visible { outline: 3px solid #ff8b26; outline-offset:3px; }
+@media(max-width:1000px) { .rolls { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:760px) {
+ .case-header,.case-pair { grid-template-columns:minmax(0,1fr); gap:.85rem; }
+ .case-pair article+article { border-top:0; padding-top:0; }
+ .case-dates {gap:.28rem;} .case-dates button {padding:.45rem .56rem;}
 }

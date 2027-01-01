@@ -10,14 +10,24 @@ import { writeFile } from 'node:fs/promises';
 import * as ahead from './ahead.ts';
 import { dateLiterals } from '../ahead/culprit.ts';
 import { think, type Turn } from './think.ts';
-import type { Finding, RoundEvent } from '../types.ts';
+import type { Finding, RoundEvent, RepairCheck } from '../types.ts';
 
 export interface FileEdit { path: string; content: string }
+export interface TrialVisit {
+  at: number; observedAt: string; priced: number; products: number;
+  cards: boolean; orders: boolean; ok: boolean;
+}
+export interface Attempt {
+  number: number; status: 'invalid' | 'tests-failed' | 'trial-failed' | 'verified';
+  checks: RepairCheck[]; visits: TrialVisit[];
+}
 export interface Fix {
+  verifiedSha?: string;
+  attempts?: Attempt[];
   summary: string;
   changes: { test: string; cause: string; change: string }[];
   edits: FileEdit[];
-  checks: { at: number; passed: number; failed: number }[];
+  checks: RepairCheck[];
   /** What each changed file was before, so the fix still counts for as long as that hasn't changed. */
   before: Record<string, string>;
   /** Drafts that were refused before this one, and what was wrong with each. */
@@ -48,9 +58,26 @@ Edits are applied in order to the files as you were given them. The text in "fin
 Your change will be built and run today, at every moment of failure, and a year after the last one.`;
 
 /** A last trial for something that runs all the time. It says what went wrong, or nothing at all. */
-export interface Trial { about: string; run: (edits: FileEdit[], moments: number[]) => Promise<string | undefined> }
+export interface Trial { about: string; run: (edits: FileEdit[], moments: number[], visits: TrialVisit[]) => Promise<string | undefined> }
 
-export async function draft(where: { slug: string; folder?: string }, findings: Finding[], watch?: (e: RoundEvent) => void, trial?: Trial): Promise<Fix> {
+type Location = { slug: string; folder?: string; sha?: string };
+/** Evaluate every finding, including those omitted from the model's input budget. */
+export async function evaluate(where: Location, findings: Finding[], edits: FileEdit[], number: number,
+    watch?: (e: RoundEvent) => void, trial?: Trial, run = ahead.repair) {
+  const moments = [...new Set(findings.map(f => f.moment.before))].sort((a,b) => a - b);
+  if (!moments.length) throw new Error('No failure dates supplied.');
+  const at = [...moments, moments.at(-1)! + YEAR], tests = [...new Set(findings.map(f => f.test.id))];
+  const result = await run({ ...where, edits, tests, at }, watch);
+  const complete = result.checks.length > 0 && result.checks.every(c => c.baseline && c.regressions === 0)
+    && at.every(t => result.checks.some(c => c.at === t));
+  const visits: TrialVisit[] = [];
+  const complaint = result.ok && complete ? await trial?.run(edits, at, visits) : undefined;
+  const status = !result.ok || !complete ? 'tests-failed' : complaint ? 'trial-failed' : 'verified';
+  const attempt: Attempt = { number, status, checks: result.checks, visits };
+  return { result, attempt, why: result.ok && !complete ? 'Missing paired results. Update the worker and rerun.' : complaint };
+}
+
+export async function draft(where: Location, findings: Finding[], watch?: (e: RoundEvent) => void, trial?: Trial): Promise<Fix> {
   const wanted = new Set(findings.flatMap((f) => [f.test.file, f.culprit?.file, ...pathsIn(f.test.message)]).filter((p): p is string => !!p));
   const files = await ahead.readFiles(where.slug, where.folder, [...wanted].slice(0, 10));
   if (!files.length) throw new Error('None of the files involved could be read.');
@@ -65,7 +92,7 @@ export async function draft(where: { slug: string; folder?: string }, findings: 
   ].join('\n\n') }];
 
   let why = '';
-  const refusals: string[] = [];
+  const refusals: string[] = [], attempts: Attempt[] = [];
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     watch?.({ type: 'step', text: attempt === 1 ? 'Drafting a fix' : `The future said no: ${why.split('\n').slice(0, 2).join(' ')}` });
     // Two tries each, and then somebody else has a look.
@@ -73,13 +100,13 @@ export async function draft(where: { slug: string; folder?: string }, findings: 
     const plan = JSON.parse(thought.text) as { summary: string; changes: Fix['changes']; edits: { path: string; find: string; replace: string }[] };
     try {
       const edits = applyEdits(byPath, plan.edits ?? []);
-      const moments = [...new Set(shown.map((f) => f.moment.before))].sort((a, b) => a - b);
-      const result = await ahead.repair({ ...where, edits, tests: [...new Set(shown.map((f) => f.test.id))], at: [...moments, moments.at(-1)! + YEAR] }, watch);
-      const complaint = result.ok ? await trial?.run(edits, [...moments, moments.at(-1)! + YEAR]) : undefined;
-      if (result.ok && !complaint) return { summary: plan.summary, changes: plan.changes ?? [], edits, before: Object.fromEntries(edits.map((e) => [e.path, fingerprint(byPath.get(e.path)!)])), checks: result.checks, refused: refusals.length, refusals, model: thought.model };
+      const { result, attempt: record, why: complaint } = await evaluate(where, findings, edits, attempt, watch, trial);
+      attempts.push(record);
+      if (record.status === 'verified') return { verifiedSha: where.sha, attempts, summary: plan.summary, changes: plan.changes ?? [], edits, before: Object.fromEntries(edits.map((e) => [e.path, fingerprint(byPath.get(e.path)!)])), checks: result.checks, refused: refusals.length, refusals, model: thought.model };
       why = complaint ?? `These did not pass after your change:\n${result.broken.slice(0, 5).map((t) => `${t.id}\n${t.message ?? ''}`).join('\n\n')}`;
     } catch (e) {
       if (!(e instanceof BadEdit)) throw e;
+      attempts.push({ number: attempt, status: 'invalid', checks: [], visits: [] });
       why = e.message;
     }
     refusals.push(why);

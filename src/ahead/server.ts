@@ -66,6 +66,7 @@ async function on(body: { slug: string; folder?: string; sha?: string; trueNow: 
   const metaPath = join(ROOT, 'repos', `${body.slug}.json`);
   if (!existsSync(metaPath)) throw new Error('That repository has not been sent here yet.');
   const meta = JSON.parse(readFileSync(metaPath, 'utf8')) as { sha: string; ready: boolean; command?: string; folder?: string };
+  if (body.sha !== undefined && body.sha !== meta.sha) throw new Error('The checkout has changed. Run a new round first.');
   const folder = body.folder ?? meta.folder, dir = join(ROOT, 'repos', body.slug, folder ?? '');
   const clock = new MachineClock(body.trueNow, LIVES_AHEAD_DAYS);
   const command = body.command ?? meta.command;

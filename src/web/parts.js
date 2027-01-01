@@ -54,7 +54,7 @@ export function write(node, text, seconds) {
 export function messageSlip(m, now, extra = [], text = m.text) {
   const f = m.findings[0], soon = m.breaksAt - now < 14 * DAY;
   return slip({
-    to: `whoever looks after ${m.project}`, at: m.calledFrom, text,
+    to: `${m.project} team`, at: m.calledFrom, text,
     ticked: ['TELEPHONED', 'PLEASE CALL', !m.fix?.pullRequest && 'WILL CALL AGAIN', m.fix && 'RETURNED YOUR CALL', soon && 'URGENT'],
     foot: [m.confirmedBy && el('a', { href: m.confirmedBy }, 'A person reported this too'), m.fix?.pullRequest && el('a', { href: m.fix.pullRequest }, 'See the fix'), ...extra],
     more: [

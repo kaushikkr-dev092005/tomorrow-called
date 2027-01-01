@@ -1,5 +1,5 @@
 /** Talks to the computer that lives in the future, over Fly's private network. */
-import type { FileRead, RepairRequest, RoundEvent, RoundReport, ShopWindow, TestResult } from '../types.ts';
+import type { FileRead, RepairRequest, RoundEvent, RoundReport, ShopWindow, RepairResult } from '../types.ts';
 
 const BASE = process.env.TC_AHEAD_URL ?? 'http://rounds--ahead.sprite.internal';
 
@@ -91,7 +91,7 @@ export async function readFiles(slug: string, folder: string | undefined, paths:
   return await res.json() as FileRead[];
 }
 
-export async function repair(req: RepairRequest, watch?: (e: RoundEvent) => void): Promise<{ ok: boolean; checks: { at: number; passed: number; failed: number }[]; broken: TestResult[] }> {
+export async function repair(req: RepairRequest, watch?: (e: RoundEvent) => void): Promise<RepairResult> {
   const last = await finish(stream('/repairs', req), watch);
   if (last?.type !== 'repair') throw new Error('The fix was not checked.');
   return last;

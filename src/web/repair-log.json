@@ -1,0 +1,432 @@
+{
+  "format": 1,
+  "kind": "Controlled Go replay",
+  "captured": "2027-01-01T13:15:40.779437+00:00",
+  "go": "go version go1.24.5 linux/amd64",
+  "postgres": "postgres (PostgreSQL) 19.0",
+  "source": {
+    "go.mod": "2573cfda10b0b017844209b3981faa91e7025af01ebc04cb7c0d2a678675471f",
+    "go.sum": "90f48a605768fc3f5813e27cd5c63e854f07b8d1d92a5f6d7f9b9862e02ea445",
+    "main.go": "d26fee67517cd5b80e5268193939749e4f1d43d8ecec11d9bb4c94333f695e87",
+    "schema.sql": "56e472dca525bbeef2cb077aa053ef40891958aa9558cc7a7243253377535dff",
+    "shop.go": "3ed23d352602efd63f2bfbdbacad423e8dc78ddc190717ffab3cc08da82ca4da",
+    "shop_test.go": "29d49bd6406a40eac515541382580392da4a8d95b17768bd33ff87a48ba5a3d7",
+    "till.go": "7bfa1326c703d646dd112c9dc1f30c424a8e28157f470df9fbddc30d668a76f9"
+  },
+  "clock": "Injected UTC in the Go server, SQL and TLS client. One process and database schema per stay-open trial.",
+  "origin": "Two controlled candidates. This replay is separate from the live model history.",
+  "opened": "2027-01-01T12:00:00Z",
+  "runs": {
+    "original": {
+      "fresh": [
+        {
+          "at": "2027-01-01T12:00:00Z",
+          "tests": {
+            "TestTheShopOpens": "PASS",
+            "TestNothingIsFree": "PASS",
+            "TestTheSaleHasNotAlreadyEnded": "PASS",
+            "TestItTakesCards": "PASS",
+            "TestItTakesOrders": "PASS"
+          },
+          "log": [
+            "--- PASS: TestTheShopOpens (0.08s)",
+            "--- PASS: TestNothingIsFree (0.05s)",
+            "--- PASS: TestTheSaleHasNotAlreadyEnded (0.05s)",
+            "--- PASS: TestItTakesCards (0.05s)",
+            "--- PASS: TestItTakesOrders (0.04s)"
+          ]
+        },
+        {
+          "at": "2027-06-15T12:00:00Z",
+          "tests": {
+            "TestTheShopOpens": "PASS",
+            "TestNothingIsFree": "FAIL",
+            "TestTheSaleHasNotAlreadyEnded": "FAIL",
+            "TestItTakesCards": "FAIL",
+            "TestItTakesOrders": "PASS"
+          },
+          "log": [
+            "--- PASS: TestTheShopOpens (0.05s)",
+            "--- FAIL: TestNothingIsFree (0.03s)",
+            "--- FAIL: TestTheSaleHasNotAlreadyEnded (0.04s)",
+            "--- FAIL: TestItTakesCards (0.04s)",
+            "--- PASS: TestItTakesOrders (0.04s)"
+          ]
+        },
+        {
+          "at": "2028-02-29T12:00:00Z",
+          "tests": {
+            "TestTheShopOpens": "FAIL",
+            "TestNothingIsFree": "FAIL",
+            "TestTheSaleHasNotAlreadyEnded": "FAIL",
+            "TestItTakesCards": "FAIL",
+            "TestItTakesOrders": "FAIL"
+          },
+          "log": [
+            "--- FAIL: TestTheShopOpens (0.04s)",
+            "--- FAIL: TestNothingIsFree (0.03s)",
+            "--- FAIL: TestTheSaleHasNotAlreadyEnded (0.03s)",
+            "--- FAIL: TestItTakesCards (0.03s)",
+            "--- FAIL: TestItTakesOrders (0.03s)"
+          ]
+        },
+        {
+          "at": "2028-07-02T12:00:00Z",
+          "tests": {
+            "TestTheShopOpens": "PASS",
+            "TestNothingIsFree": "FAIL",
+            "TestTheSaleHasNotAlreadyEnded": "FAIL",
+            "TestItTakesCards": "FAIL",
+            "TestItTakesOrders": "PASS"
+          },
+          "log": [
+            "--- PASS: TestTheShopOpens (0.04s)",
+            "--- FAIL: TestNothingIsFree (0.04s)",
+            "--- FAIL: TestTheSaleHasNotAlreadyEnded (0.04s)",
+            "--- FAIL: TestItTakesCards (0.04s)",
+            "--- PASS: TestItTakesOrders (0.04s)"
+          ]
+        },
+        {
+          "at": "2038-01-19T12:00:00Z",
+          "tests": {
+            "TestTheShopOpens": "PASS",
+            "TestNothingIsFree": "FAIL",
+            "TestTheSaleHasNotAlreadyEnded": "FAIL",
+            "TestItTakesCards": "FAIL",
+            "TestItTakesOrders": "FAIL"
+          },
+          "log": [
+            "--- PASS: TestTheShopOpens (0.03s)",
+            "--- FAIL: TestNothingIsFree (0.04s)",
+            "--- FAIL: TestTheSaleHasNotAlreadyEnded (0.04s)",
+            "--- FAIL: TestItTakesCards (0.03s)",
+            "--- FAIL: TestItTakesOrders (0.03s)"
+          ]
+        }
+      ]
+    },
+    "startup": {
+      "fresh": [
+        {
+          "at": "2027-01-01T12:00:00Z",
+          "tests": {
+            "TestTheShopOpens": "PASS",
+            "TestNothingIsFree": "PASS",
+            "TestTheSaleHasNotAlreadyEnded": "PASS",
+            "TestItTakesCards": "PASS",
+            "TestItTakesOrders": "PASS"
+          },
+          "log": [
+            "--- PASS: TestTheShopOpens (0.05s)",
+            "--- PASS: TestNothingIsFree (0.05s)",
+            "--- PASS: TestTheSaleHasNotAlreadyEnded (0.03s)",
+            "--- PASS: TestItTakesCards (0.05s)",
+            "--- PASS: TestItTakesOrders (0.04s)"
+          ]
+        },
+        {
+          "at": "2027-06-15T12:00:00Z",
+          "tests": {
+            "TestTheShopOpens": "PASS",
+            "TestNothingIsFree": "PASS",
+            "TestTheSaleHasNotAlreadyEnded": "PASS",
+            "TestItTakesCards": "PASS",
+            "TestItTakesOrders": "PASS"
+          },
+          "log": [
+            "--- PASS: TestTheShopOpens (0.04s)",
+            "--- PASS: TestNothingIsFree (0.05s)",
+            "--- PASS: TestTheSaleHasNotAlreadyEnded (0.05s)",
+            "--- PASS: TestItTakesCards (0.05s)",
+            "--- PASS: TestItTakesOrders (0.04s)"
+          ]
+        },
+        {
+          "at": "2028-02-29T12:00:00Z",
+          "tests": {
+            "TestTheShopOpens": "PASS",
+            "TestNothingIsFree": "PASS",
+            "TestTheSaleHasNotAlreadyEnded": "PASS",
+            "TestItTakesCards": "PASS",
+            "TestItTakesOrders": "PASS"
+          },
+          "log": [
+            "--- PASS: TestTheShopOpens (0.04s)",
+            "--- PASS: TestNothingIsFree (0.03s)",
+            "--- PASS: TestTheSaleHasNotAlreadyEnded (0.05s)",
+            "--- PASS: TestItTakesCards (0.03s)",
+            "--- PASS: TestItTakesOrders (0.03s)"
+          ]
+        },
+        {
+          "at": "2028-07-02T12:00:00Z",
+          "tests": {
+            "TestTheShopOpens": "PASS",
+            "TestNothingIsFree": "PASS",
+            "TestTheSaleHasNotAlreadyEnded": "PASS",
+            "TestItTakesCards": "PASS",
+            "TestItTakesOrders": "PASS"
+          },
+          "log": [
+            "--- PASS: TestTheShopOpens (0.04s)",
+            "--- PASS: TestNothingIsFree (0.06s)",
+            "--- PASS: TestTheSaleHasNotAlreadyEnded (0.03s)",
+            "--- PASS: TestItTakesCards (0.04s)",
+            "--- PASS: TestItTakesOrders (0.03s)"
+          ]
+        },
+        {
+          "at": "2038-01-19T12:00:00Z",
+          "tests": {
+            "TestTheShopOpens": "PASS",
+            "TestNothingIsFree": "PASS",
+            "TestTheSaleHasNotAlreadyEnded": "PASS",
+            "TestItTakesCards": "PASS",
+            "TestItTakesOrders": "PASS"
+          },
+          "log": [
+            "--- PASS: TestTheShopOpens (0.03s)",
+            "--- PASS: TestNothingIsFree (0.06s)",
+            "--- PASS: TestTheSaleHasNotAlreadyEnded (0.03s)",
+            "--- PASS: TestItTakesCards (0.04s)",
+            "--- PASS: TestItTakesOrders (0.04s)"
+          ]
+        }
+      ],
+      "continuous": [
+        {
+          "at": "2027-01-01T12:00:00Z",
+          "cards": true,
+          "orders": true,
+          "prices": [
+            780,
+            350,
+            820,
+            425,
+            475,
+            640
+          ],
+          "saleDays": 9
+        },
+        {
+          "at": "2027-06-15T12:00:00Z",
+          "cards": true,
+          "orders": true,
+          "prices": [
+            780,
+            350,
+            820,
+            425,
+            475,
+            640
+          ],
+          "saleDays": null
+        },
+        {
+          "at": "2028-02-29T12:00:00Z",
+          "cards": true,
+          "orders": true,
+          "prices": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "saleDays": null
+        },
+        {
+          "at": "2028-07-02T12:00:00Z",
+          "cards": true,
+          "orders": true,
+          "prices": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "saleDays": null
+        },
+        {
+          "at": "2038-01-19T12:00:00Z",
+          "cards": true,
+          "orders": true,
+          "prices": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "saleDays": null
+        }
+      ]
+    },
+    "effective": {
+      "fresh": [
+        {
+          "at": "2027-01-01T12:00:00Z",
+          "tests": {
+            "TestTheShopOpens": "PASS",
+            "TestNothingIsFree": "PASS",
+            "TestTheSaleHasNotAlreadyEnded": "PASS",
+            "TestItTakesCards": "PASS",
+            "TestItTakesOrders": "PASS"
+          },
+          "log": [
+            "--- PASS: TestTheShopOpens (0.07s)",
+            "--- PASS: TestNothingIsFree (0.05s)",
+            "--- PASS: TestTheSaleHasNotAlreadyEnded (0.03s)",
+            "--- PASS: TestItTakesCards (0.04s)",
+            "--- PASS: TestItTakesOrders (0.05s)"
+          ]
+        },
+        {
+          "at": "2027-06-15T12:00:00Z",
+          "tests": {
+            "TestTheShopOpens": "PASS",
+            "TestNothingIsFree": "PASS",
+            "TestTheSaleHasNotAlreadyEnded": "PASS",
+            "TestItTakesCards": "PASS",
+            "TestItTakesOrders": "PASS"
+          },
+          "log": [
+            "--- PASS: TestTheShopOpens (0.03s)",
+            "--- PASS: TestNothingIsFree (0.19s)",
+            "--- PASS: TestTheSaleHasNotAlreadyEnded (0.06s)",
+            "--- PASS: TestItTakesCards (0.10s)",
+            "--- PASS: TestItTakesOrders (0.08s)"
+          ]
+        },
+        {
+          "at": "2028-02-29T12:00:00Z",
+          "tests": {
+            "TestTheShopOpens": "PASS",
+            "TestNothingIsFree": "PASS",
+            "TestTheSaleHasNotAlreadyEnded": "PASS",
+            "TestItTakesCards": "PASS",
+            "TestItTakesOrders": "PASS"
+          },
+          "log": [
+            "--- PASS: TestTheShopOpens (0.05s)",
+            "--- PASS: TestNothingIsFree (0.06s)",
+            "--- PASS: TestTheSaleHasNotAlreadyEnded (0.03s)",
+            "--- PASS: TestItTakesCards (0.05s)",
+            "--- PASS: TestItTakesOrders (0.04s)"
+          ]
+        },
+        {
+          "at": "2028-07-02T12:00:00Z",
+          "tests": {
+            "TestTheShopOpens": "PASS",
+            "TestNothingIsFree": "PASS",
+            "TestTheSaleHasNotAlreadyEnded": "PASS",
+            "TestItTakesCards": "PASS",
+            "TestItTakesOrders": "PASS"
+          },
+          "log": [
+            "--- PASS: TestTheShopOpens (0.04s)",
+            "--- PASS: TestNothingIsFree (0.04s)",
+            "--- PASS: TestTheSaleHasNotAlreadyEnded (0.03s)",
+            "--- PASS: TestItTakesCards (0.03s)",
+            "--- PASS: TestItTakesOrders (0.03s)"
+          ]
+        },
+        {
+          "at": "2038-01-19T12:00:00Z",
+          "tests": {
+            "TestTheShopOpens": "PASS",
+            "TestNothingIsFree": "PASS",
+            "TestTheSaleHasNotAlreadyEnded": "PASS",
+            "TestItTakesCards": "PASS",
+            "TestItTakesOrders": "PASS"
+          },
+          "log": [
+            "--- PASS: TestTheShopOpens (0.03s)",
+            "--- PASS: TestNothingIsFree (0.05s)",
+            "--- PASS: TestTheSaleHasNotAlreadyEnded (0.04s)",
+            "--- PASS: TestItTakesCards (0.04s)",
+            "--- PASS: TestItTakesOrders (0.03s)"
+          ]
+        }
+      ],
+      "continuous": [
+        {
+          "at": "2027-01-01T12:00:00Z",
+          "cards": true,
+          "orders": true,
+          "prices": [
+            780,
+            350,
+            820,
+            425,
+            475,
+            640
+          ],
+          "saleDays": 9
+        },
+        {
+          "at": "2027-06-15T12:00:00Z",
+          "cards": true,
+          "orders": true,
+          "prices": [
+            780,
+            350,
+            820,
+            425,
+            475,
+            640
+          ],
+          "saleDays": null
+        },
+        {
+          "at": "2028-02-29T12:00:00Z",
+          "cards": true,
+          "orders": true,
+          "prices": [
+            780,
+            350,
+            820,
+            425,
+            475,
+            640
+          ],
+          "saleDays": null
+        },
+        {
+          "at": "2028-07-02T12:00:00Z",
+          "cards": true,
+          "orders": true,
+          "prices": [
+            780,
+            350,
+            820,
+            425,
+            475,
+            640
+          ],
+          "saleDays": null
+        },
+        {
+          "at": "2038-01-19T12:00:00Z",
+          "cards": true,
+          "orders": true,
+          "prices": [
+            780,
+            350,
+            820,
+            425,
+            475,
+            640
+          ],
+          "saleDays": null
+        }
+      ]
+    }
+  }
+}

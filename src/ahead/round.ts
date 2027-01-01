@@ -83,29 +83,49 @@ export async function visit(o: Omit<RoundOptions, 'livesAhead' | 'trips' | 'repo
   await runner(o).runAt(at, 'your choice');
 }
 
-/** Tries a change today and at every given time. Nothing that passed before may fail or vanish. */
-export async function repair(o: Omit<RoundOptions, 'livesAhead' | 'trips' | 'repo' | 'sha'>, req: { edits: { path: string; content: string }[]; tests: string[]; at: number[] }): Promise<RepairResult> {
-  const before = await runner(o).runAt(o.clock.trueNow(), 'today, without the change');
-  const mustPass = new Set([...before.results.values()].filter((r) => r.outcome === 'pass').map((r) => r.id));
-  const { runAt } = runner(o, req.edits);
+/** Compare the same instant in two separate throwaway layers. An unrelated
+ * historical failure may remain, but no newly failing or lost pass is allowed. */
+export function compareRepair(before: ReadonlyMap<string, TestResult>, after: ReadonlyMap<string, TestResult>, targets: string[]) {
+  const required = new Set(targets);
+  for (const [id, row] of before) if (row.outcome === 'pass') required.add(id);
+  const broken = new Map<string, TestResult>();
+  for (const id of required) {
+    const next = after.get(id);
+    if (next?.outcome !== 'pass') broken.set(id, next ?? { id, outcome: 'fail', message: 'This test no longer runs.' });
+  }
+  for (const [id, row] of after) {
+    if (row.outcome === 'fail' && before.get(id)?.outcome !== 'fail') broken.set(id, row);
+  }
+  return [...broken.values()];
+}
+
+type RunAt = (at: number, why: string) => Promise<Run>;
+const counts = (run: Run) => {
+  const rows = [...run.results.values()];
+  const count = (k: Outcome) => rows.filter(r => r.outcome === k).length;
+  return { passed: count('pass'), failed: count('fail'), skipped: count('skip') };
+};
+
+export async function verifyRepair(times: number[], targets: string[], original: RunAt, candidate: RunAt): Promise<RepairResult> {
+  if (!times.length || !targets.length || !times.every(Number.isFinite)) throw new Error('A repair requires valid times and test IDs.');
   const checks: RepairResult['checks'] = [], broken = new Map<string, TestResult>();
-  for (const at of [o.clock.trueNow(), ...req.at]) {
+  for (const at of new Set(times)) {
+    const before = await original(at, 'baseline without the change');
+    if (!before.results.size) throw new Error('Missing comparison suite.');
     let run: Run;
-    try { run = await runAt(at, 'with the change'); } catch (e) {
+    try { run = await candidate(at, 'with the change'); } catch (e) {
       if (e instanceof ClockMoved) throw e;
-      // The change stopped the tests from running at all, by breaking or removing them.
-      return { ok: false, checks, broken: req.tests.map((id) => ({ id, outcome: 'fail', message: (e as Error).message })) };
+      return { ok: false, checks, broken: targets.map(id => ({ id, outcome: 'fail', message: (e as Error).message })) };
     }
-    // Beyond today, only the tests being fixed are on trial: others may have date bugs of their own.
-    const onTrial = checks.length ? req.tests : [...mustPass];
-    for (const id of onTrial) {
-      const r = run.results.get(id);
-      if (r?.outcome !== 'pass') broken.set(id, r ?? { id, outcome: 'fail', message: 'This test no longer runs.' });
-    }
-    const all = [...run.results.values()];
-    checks.push({ at, passed: all.filter((r) => r.outcome === 'pass').length, failed: all.filter((r) => r.outcome === 'fail').length });
+    const lost = compareRepair(before.results, run.results, targets);
+    for (const row of lost) if (!broken.has(row.id)) broken.set(row.id, row);
+    checks.push({ at, ...counts(run), baseline: counts(before), regressions: lost.length });
   }
   return { ok: broken.size === 0, checks, broken: [...broken.values()] };
+}
+
+export async function repair(o: Omit<RoundOptions, 'livesAhead' | 'trips' | 'repo' | 'sha'>, req: { edits: { path: string; content: string }[]; tests: string[]; at: number[] }): Promise<RepairResult> {
+  return verifyRepair([o.clock.trueNow(), ...req.at], req.tests, runner(o).runAt, runner(o, req.edits).runAt);
 }
 
 /** Lives through a stretch of days, one run at noon on each. */

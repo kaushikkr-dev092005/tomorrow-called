@@ -65,6 +65,8 @@ export type RoundEvent =
 export interface FileRead { path: string; content: string }
 
 export interface RepairRequest {
+  /** Pin the candidate to the checkout that produced the findings. */
+  sha?: string;
   slug: string;
   folder?: string;
   edits: { path: string; content: string }[];
@@ -74,9 +76,17 @@ export interface RepairRequest {
   at: number[];
 }
 
+export interface CheckCounts { passed: number; failed: number; skipped: number }
+export interface RepairCheck {
+  at: number; passed: number; failed: number;
+  skipped?: number;
+  baseline?: CheckCounts;
+  regressions?: number;
+}
+
 export interface RepairResult {
   ok: boolean;
-  checks: { at: number; passed: number; failed: number }[];
+  checks: RepairCheck[];
   broken: TestResult[];
 }
 

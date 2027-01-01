@@ -24,7 +24,8 @@
 <header class="desk">
   <h1><span>Tomorrow</span> <span>Called</span></h1>
   <div class="pitch">
-    <p class="lede">My agent lives one week in the future. When something’s going to break, it rings.</p>
+    <p class="lede">My agent runs your tests in the future. When code breaks there, it calls you today.</p>
+    <a class="jump" href="#repair">Watch a passing fix fail ↓</a>
     <div class="clocks" aria-hidden="true">
       <div><svg viewBox="-50 -50 100 100" class="clock"><circle r="48"/><path class="marks" d="M0-41v7M0 41v-7M41 0h-7M-41 0h7"/><rect x="13" y="-9" width="20" height="18" rx="2"/><text x="23" y="5.5" data-day="here"></text><path class="h" d="M0 6V-22"/><path class="m" d="M0 8V-33"/><path class="s" d="M0 11V-36"/><circle r="3.4" class="pin"/></svg><p>You</p></div>
       <div><svg viewBox="-50 -50 100 100" class="clock"><circle r="48"/><path class="marks" d="M0-41v7M0 41v-7M41 0h-7M-41 0h7"/><rect x="13" y="-9" width="20" height="18" rx="2"/><text x="23" y="5.5" data-day="there"></text><path class="h" d="M0 6V-22"/><path class="m" d="M0 8V-33"/><path class="s" d="M0 11V-36"/><circle r="3.4" class="pin"/></svg><p>Your agent</p></div>
@@ -73,7 +74,7 @@
 <section class="windows" id="windows" aria-labelledby="windows-title">
   <div class="above">
     <h2 id="windows-title">Same shop. Two windows.</h2>
-    <p>The left one looks out on today. Drag the other to any day you like, and the real shop goes there: its server, its database and its card machine.</p>
+    <p>The left one looks out on today. Move the other window to change the date for the server, database and card machine together.</p>
   </div>
   <div class="panes">
     <div class="pane today"><h3 class="day">Today</h3><div class="frame"><div class="street"></div></div><div class="sill"></div><ul class="found"></ul></div>
@@ -81,12 +82,22 @@
       <div class="sill"><input type="range" min="0" max="1000" step="1" aria-label="The day outside this window"></div><div class="ticks" aria-hidden="true"></div>
       <ul class="found" aria-live="polite"></ul>
     </div>
-    <div class="under"><div class="try"></div><label class="mend" hidden><input type="checkbox" role="switch"><span>Show it mended by the agent</span></label><p class="proof"></p></div>
+    <div class="under"><div class="try"></div><label class="mend" hidden><input type="checkbox" role="switch"><span>Preview the agent’s repair</span></label><p class="proof"></p></div>
   </div>
-  <p class="aside">Early Riser is our own sample shop. We left five ordinary date mistakes in it.</p>
+  <p class="aside">Early Riser is our own sample shop. We left five date mistakes in it. Calls test the original. The switch previews the repair in the right window.</p>
 </section>
 
 <main>
+  <section id="repair" aria-labelledby="repair-heading">
+    <div class="case-header">
+      <div><p class="case-code">EARLY RISER &nbsp; / &nbsp; RECORDED EXPERIMENT</p>
+      <h2 id="repair-heading">The fix that passed every test.</h2></div>
+      <p>Each test opens a new shop. Customers visit one that stays open. Watch what happens when prices expire one year after startup.</p>
+    </div>
+    <div id="replay" aria-live="polite">Loading the recorded checks…</div>
+    <details id="machine-log" hidden><summary>See the agent’s own repair history</summary></details>
+    <button id="go-june" hidden type="button">Try 15 June 2027 in the live shop ↑</button>
+  </section>
   <section class="year" id="year" hidden aria-labelledby="year-title">
     <div class="year-head"><h2 id="year-title">It has already lived through 2027.</h2><p id="year-text"></p></div>
     <div class="planner" id="planner"></div>
@@ -95,7 +106,7 @@
   <section class="own" aria-labelledby="own-title">
     <div>
       <h2 id="own-title">Try a line of your own.</h2>
-      <p>Write something that’s true today. It finds the second it stops being true.</p>
+      <p>Try a line that’s true today. It checks selected dates, then narrows down any change it finds.</p>
       <form id="line-form">
         <label for="code">One line of JavaScript</label>
         <input id="code" name="code" maxlength="300" spellcheck="false" autocomplete="off" autocapitalize="off">
@@ -114,8 +125,8 @@
     </div>
     <div class="two">
       <div>
-        <h3>A container can’t do this.</h3>
-        <p>It borrows its clock from the machine underneath. A Sprite has its own.</p>
+        <h3>Why a Sprite?</h3>
+        <p>A typical container shares its host’s clock. A Sprite lets the server, database and card terminal move together.</p>
         <pre class="term"><i>container#</i> date -s 2027-01-07 &gt;/dev/null; date +%F
 date: cannot set date: Operation not permitted
 2026-12-31
@@ -125,7 +136,7 @@ date: cannot set date: Operation not permitted
       </div>
       <div id="mending">
         <h3>The future checks the fix.</h3>
-        <p>An AI drafts the change. It has to work today, on each day that used to break, and a year after the last. The bakery’s was then left running until 2104.</p>
+        <p>An AI drafts the change. It has to work today, on each day that used to break, and a year after the last. The bakery trial also jumps to selected dates through 2104 without restarting the shop.</p>
         <div class="trial"></div>
       </div>
     </div>

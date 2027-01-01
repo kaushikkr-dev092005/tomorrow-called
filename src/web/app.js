@@ -1,9 +1,11 @@
 import { DAY, calm, el, fmt, longDay, messageSlip, num, send, slip, stamp, write } from './parts.js';
+import { showReplay, showHistory } from './repair.js';
 import { light } from './light.js';
 import { Phone, figures, short } from './phone.js';
 import * as sound from './sound.js';
 
 const $ = (id) => document.getElementById(id);
+showReplay($('replay'));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const sky = light($('light'));
 let skew = 0, lead = 7 * DAY, state;
@@ -46,7 +48,7 @@ function newCall() { live?.end(); const call = { over: false }; call.cut = new P
 
 const phone = new Phone($('phone'), {
   answer, hangUp: () => live?.end(), operator,
-  call: (t) => { if (t === undefined) return refuse('never', 'NO SUCH DATE'); if (t < noon(now()) - DAY / 2) return refuse('past', 'NOT IN SERVICE'); if (noon(t) === noon(now())) return refuse('today', 'LINE ENGAGED'); if (t > Date.UTC(2039, 11, 31, 23)) return refuse('unassigned', 'NOT CONNECTED'); return ring(noon(t)); },
+  call: (t, repo) => { if (t === undefined) return refuse('never', 'NO SUCH DATE'); if (t < noon(now()) - DAY / 2) return refuse('past', 'NOT IN SERVICE'); if (noon(t) === noon(now())) return refuse('today', 'LINE ENGAGED'); if (t > Date.UTC(2039, 11, 31, 23)) return refuse('unassigned', 'NOT CONNECTED'); return ring(noon(t), undefined, repo); },
 }, now);
 
 const SAYS = {
@@ -74,19 +76,41 @@ async function answer() {
 }
 
 /** Rings a day, and lets whoever is there do the talking. */
-async function ring(day, already) {
+async function ring(day, already, repo) {
+  repo ??= state?.messages.filter(m => iso(m.breaksAt) === iso(day)).sort((a,b) => a.breaksAt - b.breaksAt)[0]?.repo;
   const call = already ?? newCall(), stopRinging = phone.calling(day), since = performance.now(); call.abort = new AbortController(); sky.set(day, 1); windows?.go(day);
-  let node, talking = Promise.resolve(), first = true;
+  let node, talking = Promise.resolve(), first = true, result;
+  // Test output and the greeting can arrive in either order.
+  const showRun = () => {
+    if (!node || !result || call.over) return;
+    const { project, at, passed, failed, failing } = result;
+    const round = state.rounds.find(r => repo ? r.repo === repo : r.project === project);
+    const [owner, name] = round?.repo.split('/') ?? [];
+    const source = round && /^[a-f0-9]{40}$/.test(round.sha) && name
+      ? el('li', {}, el('a', { href: `https://github.com/${owner}/${name}/tree/${round.sha}`, target: '_blank', rel: 'noopener' }, `Latest scan · ${round.sha.slice(0, 8)} · ${num(round.passed)} passed`)) : null;
+    node.append(el('details', {}, [
+      el('summary', {}, `${project} · ${num(passed)} passed · ${num(failed)} failed`),
+      el('ul', {}, [el('li', {}, `Original code tested at ${stamp(at)}.`), source,
+        ...failing.map((id) => el('li', {}, el('code', {}, id)))])
+    ]));
+    result = undefined;
+  };
   try {
-    for await (const e of await send('/api/call', { day: iso(day) }, call.abort.signal)) {
+    for await (const e of await send('/api/call', { day: iso(day), repo }, call.abort.signal)) {
       if (call.over) return;
       if (e.type === 'error') throw new Error(e.message);
       if (e.type === 'shop') call.at = e.at;
+      if (e.type === 'run') {
+        // Older workers omit the title. Never infer a project from the first directory row.
+        const project = e.project ?? state.rounds.find(r => r.repo === repo)?.project;
+        if (project) { result = {...e, project}; showRun(); }
+      }
       if (e.type !== 'say') continue;
       if (first) {
         first = false; await Promise.race([wait(Math.max(0, 1500 - (performance.now() - since))), call.cut]); if (call.over) return;
-        stopRinging(); phone.talking(short(day)); await wait(160);
+        stopRinging(); phone.talking(short(day)); await wait(160); if (call.over) return;
         node = drop(slip({ at: call.at ?? day, from: 'Your agent', of: fmt(day, { month: 'long', year: 'numeric' }), ticked: ['RETURNED YOUR CALL'] }));
+        showRun();
       }
       const mp3 = e.mp3 && decode(e.mp3); talking = talking.then(() => sentence(call, node, e.text, mp3));
     }
@@ -136,6 +160,7 @@ setTimeout(async () => { if (phone.state !== 'ringing') return; await ready; pho
 
 let windows;
 const s = await ready; tick();
+showHistory($('machine-log'), s.messages.find(m => m.repo.endsWith('/tomorrow-called/shop') && m.fix));
 for (const l of s.incoming?.lines ?? []) if (l.file) audio(`/said/${l.file}`);
 
 /* Speed dial: the dates people should try first. */
@@ -151,18 +176,24 @@ windows = new Windows($('windows'), {
   now, moved: (t) => sky.set(t, 0.6), canMend: s.messages.some((m) => m.repo.endsWith('/shop') && m.fix),
   ask: async (day, { mended, fresh }) => { const r = await fetch(`/api/window?day=${day}${mended ? '&mended=1' : ''}${fresh ? '&live=1' : ''}`), got = await r.json(); if (!r.ok) throw new Error(got.message); return got; },
 });
-const goTo = (t) => { $('phone').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'center' }); setTimeout(() => phone.dial(t), calm.matches ? 0 : 550); };
+const jumpToShop = $('go-june');
+jumpToShop.hidden = now() > Date.UTC(2027,5,15,12);
+jumpToShop.onclick = () => {
+  windows.go(Date.UTC(2027, 5, 15, 12));
+  $('windows').scrollIntoView({behavior: calm.matches ? 'auto' : 'smooth'});
+};
+const goTo = (t, repo) => { $('phone').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'center' }); setTimeout(() => phone.dial(t, repo), calm.matches ? 0 : 550); };
 
 /* The year it has already lived. */
 function year(y) {
   const count = y.failed.length, bad = y.failed.filter(Boolean).length, first = y.failed.findIndex(Boolean), begin = Date.UTC(y.year, 0, 1, 12), early = y.livedAt < Date.UTC(y.year, 0, 1);
   $('year-title').textContent = `It has already lived through ${y.year}.`;
-  $('year-text').textContent = `${early ? 'Before the year began' : `On ${longDay(y.livedAt)}`}, it ran the ${num(y.passed)} tests of ${y.project} on every one of its ${count} days. ${bad ? `${count - bad} went well. ${bad} didn’t, starting on ${longDay(begin + first * DAY)}.` : 'Every day went well.'} Pick a day to ring it.`;
+  $('year-text').textContent = `${early ? 'Before the year began' : `On ${longDay(y.livedAt)}`}, it ran the ${num(y.passed)} tests of ${y.project} at noon UTC on all ${count} days. ${bad ? `${count - bad} went well. ${bad} didn’t, starting on ${longDay(begin + first * DAY)}.` : 'Every day went well.'} On a failure date, the phone checks just after the change, even if the noon check passed.`;
   const cells = [], home = Math.floor((now() + lead - Date.UTC(y.year, 0, 1)) / DAY);
   for (let m = 0; m < 12; m++) cells.push(el('b', { style: `--m:${m};--d:0` }, fmt(Date.UTC(y.year, m, 1), { month: 'short' })));
   y.failed.forEach((n, i) => {
     const at = begin + i * DAY, d = new Date(at), end = d.getUTCDay() % 6 === 0;
-    cells.push(el('button', { type: 'button', tabindex: -1, class: `day${n ? ' bad' : ''}${end ? ' rest' : ''}${i === home ? ' here' : ''}`, style: `--m:${d.getUTCMonth()};--d:${d.getUTCDate()};--r:${((i * 37) % 23) - 11}deg`, title: `${longDay(at)}: ${n ? `${n} failed` : 'all passed'}`, onclick: () => goTo(at) }, String(d.getUTCDate())));
+    cells.push(el('button', { type: 'button', tabindex: -1, class: `day${n ? ' bad' : ''}${end ? ' rest' : ''}${i === home ? ' here' : ''}`, style: `--m:${d.getUTCMonth()};--d:${d.getUTCDate()};--r:${((i * 37) % 23) - 11}deg`, title: `${longDay(at)} at noon UTC: ${n ? `${n} failed` : 'all passed'}`, onclick: () => goTo(at, y.repo) }, String(d.getUTCDate())));
   });
   const pick = s.years.length > 1 ? el('select', { 'aria-label': 'Project', onchange: (e) => year(s.years.find((x) => x.repo === e.target.value)) }, s.years.map((x) => el('option', { value: x.repo, selected: x === y }, x.repo))) : el('strong', {}, y.repo);
   $('planner').replaceChildren(el('div', { class: 'planner-top' }, [el('b', {}, String(y.year)), pick]), el('div', { class: 'days' }, cells), el('div', { class: 'key-to' }, [el('span', {}, [el('span', { class: 'pen' }, '✓'), ' every test passed']), el('span', {}, [el('span', { class: 'pen red' }, '✗'), ' something failed']), el('span', {}, 'The red box is where it lives today.')]));
@@ -183,9 +214,9 @@ if (s.years.length) { $('year').hidden = false; year(s.years.find((y) => y.repo 
         if (e.type === 'error') throw new Error(e.message);
         if (e.type === 'run') { tries.push(e); out.replaceChildren(el('ul', { class: 'probes' }, tries.slice(-9).map((t) => el('li', {}, [stamp(t.at).slice(0, 19), el('b', { class: t.failed ? 'no' : '' }, t.failed ? '✗ false' : '✓ true')])))); }
         if (e.type !== 'line') continue;
-        const m = e.moment, foot = [`I looked at ${tries.length} different times.`];
-        if (e.verdict === 'breaks') { const t = m.landmark ?? m.before; show(`True today. It stops being true on ${longDay(t)} at ${stamp(t).slice(11)}.${e.shape === 'some-days' ? ' After that it comes and goes.' : ''}`, { ticked: ['RETURNED YOUR CALL', t - now() < 14 * DAY && 'URGENT'], foot, more: [`True at ${stamp(m.after)}. False at ${stamp(m.before)}.`] }); }
-        else if (e.verdict === 'holds') show(`Still true in ${fmt(e.until, { month: 'long', year: 'numeric' })}, and at every stop on the way.`, { foot });
+        const m = e.moment, foot = [`I ran ${tries.length} checks.`];
+        if (e.verdict === 'breaks') { const t = m.before; show(`True today. I found a failure around ${longDay(t)} at ${stamp(t).slice(11)}.${e.shape === 'some-days' ? ' After that it comes and goes.' : ''}`, { ticked: ['RETURNED YOUR CALL', t - now() < 14 * DAY && 'URGENT'], foot, more: [`True at ${stamp(m.after)}. False at ${stamp(m.before)}.`] }); }
+        else if (e.verdict === 'holds') show(`True at all ${tries.length} checks through ${fmt(e.until, { month: 'long', year: 'numeric' })}. A failure between checks is still possible.`, { foot });
         else show(e.verdict === 'false-today' ? 'That’s already false today. Try something that’s true now.' : `I couldn’t run that. ${e.message}`, { ticked: ['PLEASE CALL'] });
       }
     } catch (e) { show(`I couldn’t go. ${e.message}`, { ticked: ['WILL CALL AGAIN'] }); }
@@ -198,18 +229,18 @@ if (s.years.length) { $('year').hidden = false; year(s.years.find((y) => y.repo 
   const m = worst(), r = m && s.rounds.find((x) => x.repo === m.repo);
   if (r) {
     const row = (label, value, cls = 'plain') => [label.padEnd(9), cls === 'plain' ? value : el('mark', { class: cls }, value), '\n'], bad = m.findings.length;
-    const print = (t, n) => el('div', { class: 'fold' }, ['\n', ...row('date', stamp(t).slice(0, 19), 'mark'), ...row('project', m.project), ...row('disk', 'same'), ...row('network', 'off'), '\n', ...row('passed', num(r.passed - n), n ? 'mark' : 'plain'), ...row('failed', String(n), n ? 'bad' : 'plain'), '\n', ...(n ? m.findings.slice(0, 2).map((x) => `✗ ${x.id.split(' ').at(-1)}\n`) : ['No failures\n', '\n']), '\n']);
+    const print = (t, n) => el('div', { class: 'fold' }, ['\n', ...row('date', stamp(t).slice(0, 19), 'mark'), ...row('project', m.project), ...row('disk', 'same'), ...row('network', 'off'), '\n', ...(n ? [...row('new fail', String(n), 'bad'), ...row('scope', 'confirmed tests')] : [...row('passed', num(r.passed)), ...row('scope', 'baseline')]), '\n', ...(n ? m.findings.slice(0, 2).map((x) => `✗ ${x.id.split(' ').at(-1)}\n`) : ['Original run\n', '\n']), '\n']);
     $('prints').append(print(r.at, 0), print(m.findings[0].moment.before, bad));
   }
 }
 
 /* What was mended, and on which days that was proven. */
 {
-  const fixed = s.messages.filter((m) => m.fix).sort((a, b) => a.breaksAt - b.breaksAt), box = document.querySelector('.trial'), f = fixed[0]?.fix;
+  const fixed = s.messages.filter((m) => m.fix && m.repo.endsWith('/tomorrow-called/shop')).sort((a, b) => a.breaksAt - b.breaksAt), box = document.querySelector('.trial'), f = fixed[0]?.fix;
   // One test can break twice for different reasons, so each explanation is only used once.
   const told = new Set(), why = (m) => { const id = m.findings[0].id, fits = m.fix.changes.filter((c) => id.includes(c.test) || c.test.includes(id.split('.').at(-1))), c = fits.find((x) => !told.has(x.change)) ?? fits.at(-1); if (c) told.add(c.change); return c; };
   if (f) box.append(el('table', {}, [el('thead', {}, el('tr', {}, ['Broke on', 'What it changed', 'Before', 'After'].map((h) => el('th', {}, h)))), el('tbody', {}, fixed.slice(0, 6).map((m) => el('tr', {}, [el('td', { class: 'when' }, fmt(m.breaksAt, { day: 'numeric', month: 'short', year: 'numeric' })), el('td', {}, why(m)?.change ?? m.fix.summary), el('td', { class: 'pen red' }, '✗'), el('td', { class: 'pen' }, '✓')])))]),
-    el('p', {}, [`Written by ${f.model.split('/').at(-1).replace(':free', '')}, a free AI model. ${f.refused ? `The future refused ${f.refused === 1 ? 'its first draft' : `${f.refused} drafts`} before this one. ` : ''}`, fixed[0].fix.pullRequest && el('a', { href: fixed[0].fix.pullRequest }, 'Read the pull request')]));
+    el('p', {}, [`Written by ${f.model.split('/').at(-1).replace(':free', '')}. ${f.refused ? `The future refused ${f.refused === 1 ? 'its first draft' : `${f.refused} drafts`} before this one. ` : ''}`, fixed[0].fix.pullRequest && el('a', { href: fixed[0].fix.pullRequest }, 'Read the pull request')]));
   else document.querySelector('#mending').hidden = true;
 }
 
@@ -221,8 +252,8 @@ if (s.years.length) { $('year').hidden = false; year(s.years.find((y) => y.repo 
     $('book').hidden = false; const span = (t) => fmt(t, { month: 'long', year: 'numeric' }).toUpperCase(), years = Map.groupBy ? Map.groupBy(list, (m) => new Date(m.breaksAt).getUTCFullYear()) : list.reduce((g, m) => { const k = new Date(m.breaksAt).getUTCFullYear(); g.set(k, [...(g.get(k) ?? []), m]); return g; }, new Map());
     const free = list.find((m) => m.findings[0].id.endsWith('TestNothingIsFree'));
     $('leaf').append(el('header', {}, [el('span', {}, span(list[0].breaksAt)), el('h2', { id: 'book-title' }, 'Dates worth calling'), el('span', {}, span(list.at(-1).breaksAt))]),
-      el('div', { class: 'columns' }, [...[...years].map(([y, ms]) => el('section', {}, [el('h3', {}, String(y)), ...ms.map((m) => el('button', { type: 'button', class: 'entry', onclick: () => goTo(noon(m.breaksAt)) }, [el('b', {}, fmt(m.breaksAt, { day: 'numeric', month: 'short' })), el('span', {}, name(m)), el('i'), el('em', {}, figures(m.breaksAt))]))])),
-        free && el('button', { type: 'button', class: 'advert', onclick: () => goTo(noon(free.breaksAt)) }, [el('small', {}, 'Bread, cakes, buns'), el('strong', {}, 'EARLY RISER'), el('span', {}, `Everything free from ${longDay(free.breaksAt)}`)])]),
+      el('div', { class: 'columns' }, [...[...years].map(([y, ms]) => el('section', {}, [el('h3', {}, String(y)), ...ms.map((m) => el('button', { type: 'button', class: 'entry', onclick: () => goTo(noon(m.breaksAt), m.repo) }, [el('b', {}, fmt(m.breaksAt, { day: 'numeric', month: 'short' })), el('span', {}, name(m)), el('i'), el('em', {}, figures(m.breaksAt))]))])),
+        free && el('button', { type: 'button', class: 'advert', onclick: () => goTo(noon(free.breaksAt), free.repo) }, [el('small', {}, 'Bread, cakes, buns'), el('strong', {}, 'EARLY RISER'), el('span', {}, `Everything free from ${longDay(free.breaksAt)}`)])]),
       el('footer', {}, [`${s.rounds.length} projects watched. `, ...s.rounds.flatMap((r, i) => [i ? ', ' : '', el('a', { href: `https://github.com/${r.repo.split('/').slice(0, 2).join('/')}` }, r.repo), ` (${num(r.passed)} tests)`]), '.']));
   }
 }

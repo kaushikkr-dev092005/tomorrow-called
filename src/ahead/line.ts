@@ -8,11 +8,22 @@
 import { chmodSync, mkdirSync } from 'node:fs';
 import type { MachineClock } from './clock.ts';
 import { datesIn, pin } from './moment.ts';
-import { cell } from './round.ts';
+import { cell, toLeapDay } from './round.ts';
 import type { LineResult, Outcome, RoundEvent } from '../types.ts';
 
 const DAY = 86_400_000;
 const AHEAD = [1, 2, 3, 4, 5, 6, 7, 31, 120, 366, 1100];
+/** Date literals are worth checking even if the failure only lasts a day.
+ * Keep the extra work bounded for the public worker. Always visit leap day. */
+export function lineStops(code: string, now: number): number[] {
+  const last = Math.max(now + 1100 * DAY, Date.UTC(2038, 1, 1));
+  const leap = (Math.floor(now / DAY) + toLeapDay(now)) * DAY + DAY / 2;
+  const hints = datesIn(code).filter((at) => at > now && at <= last)
+    .sort((a, b) => a - b).slice(0, 8);
+  return [...new Set([...AHEAD.map((d) => now + d * DAY), last, ...hints,
+    ...(leap <= last ? [leap] : [])])].sort((a, b) => a - b);
+}
+
 /** Exit 0 for true and 3 for false, so a crash is never mistaken for an answer. */
 const JUDGE = `const v = new Function('return (' + process.argv[1] + '\\n)')(); process.exitCode = v ? 0 : 3`;
 
@@ -31,7 +42,7 @@ export async function tryLine(code: string, clock: MachineClock, dir: string, em
   try {
     let lo = clock.trueNow();
     if (await ask(lo) === 'fail') return { verdict: 'false-today' };
-    const stops = [...AHEAD.map((d) => clock.trueNow() + d * DAY), Date.UTC(2038, 1, 1)];
+    const stops = lineStops(code, lo);
     for (const at of stops) {
       if (await ask(at) === 'pass') { lo = at; continue; }
       const moment = await pin(lo, at, ask, { slackMs: slack, hints: datesIn(code) });
