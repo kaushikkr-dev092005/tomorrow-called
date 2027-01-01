@@ -35,6 +35,22 @@ function digits(said: string): string {
 
 export function dateIn(said: string, now: number): number | undefined {
   const s = digits(said), today = new Date(now), noon = (y: number, m: number, d: number) => Date.UTC(y, m, d, 12), Y = today.getUTCFullYear();
+  // Prefer a day beside the month over incidental counts, such as
+  // "two tests ... April 18". Do not roll an invalid date into another month.
+  const named = /\b(january|february|march|april|may|june|july|august|september|october|november|december)\b/.exec(s);
+  if (named) {
+    const index = MONTHS.indexOf(named[0]), explicit = /\b(20\d\d)\b/.exec(s);
+    const left = s.slice(0, named.index).trim(), right = s.slice(named.index + named[0].length).trim();
+    const number = /^(?:the )?(\d{1,2}|second)\b/.exec(right)?.[1] ?? /\b(\d{1,2})(?: of)?$/.exec(left)?.[1];
+    const day = number === 'second' ? 2 : Number(number ?? 1);
+    const start = explicit ? Number(explicit[1]) : Y;
+    for (let y = start; y <= start + (explicit ? 0 : 8); y++) {
+      const at = noon(y, index, day);
+      if (new Date(at).getUTCMonth() !== index) continue;
+      if (explicit || Math.floor(at / DAY) >= Math.floor(now / DAY)) return at;
+    }
+    return undefined;
+  }
   if (/\btomorrow\b/.test(s)) return now + DAY;
   if (/\b(?:today|now)\b/.test(s)) return now;
 
@@ -49,11 +65,6 @@ export function dateIn(said: string, now: number): number | undefined {
   const pick = (m: number, d: number) => { const y = year ? +year[1]! : noon(Y, m, d) >= now - DAY ? Y : Y + 1; return noon(y, m, d); };
   if (/\bchristmas\b/.test(s)) return pick(11, 25);
   if (/\bnew year/.test(s)) return pick(0, 1);
-  const m = MONTHS.findIndex((x) => new RegExp(`\\b${x}\\b`).test(rest));
-  if (m >= 0) {
-    const d = +(/\b(\d{1,2})\b/.exec(rest)?.[1] ?? 1), last = new Date(Date.UTC(year ? +year[1]! : 2028, m + 1, 0)).getUTCDate();
-    return d >= 1 && d <= last ? pick(m, d) : undefined;
-  }
   const w = WEEKDAYS.findIndex((x) => s.includes(x));
   if (w >= 0) return now + (((w - today.getUTCDay() + 6) % 7) + 1) * DAY;
   return year ? noon(+year[1]!, 0, 1) : undefined;

@@ -12,14 +12,11 @@ import type { RoundEvent, Finding } from '../types.ts';
 /** The bakery in this repository. It is the one shop people can look at through the window. */
 const isBakery = (w: Watched) => w.folder === 'shop' && w.name.endsWith('/tomorrow-called');
 
-/** One change mends a whole project, so it also answers for a problem that went away and came back, if it was tried at that very moment. */
-export const provenAt = (fix: { checks: { at: number; failed: number }[] }, moment: number) => fix.checks.some((c) => Math.abs(c.at - moment) < 60_000 && c.failed === 0);
-
 export function canReuse(previous: Message | undefined, sha: string, findings: Finding[]) {
   const fix = previous?.fix;
   return !!fix && !!sha && previous.sha === sha && fix.verifiedSha === sha
     && fix.checks.every(c => c.baseline && c.regressions === 0)
-    && findings.length > 0 && findings.every(f => fix.checks.some(c => c.at === f.moment.before));
+    && findings.length > 0 && findings.every(f => fix.verifiedTests?.includes(f.test.id) && fix.checks.some(c => c.at === f.moment.before));
 }
 
 export class Agent {
@@ -61,7 +58,7 @@ export class Agent {
       const {attempt} = await evaluate({slug, sha, folder: w.folder}, findings, fix.edits, 1, watch, isBakery(w) ? this.#bakeryTrial(watch) : undefined);
       if (attempt.status !== 'verified') return;
       const { pullRequest: _oldUrl, ...prior } = fix;
-      return { ...prior, verifiedSha: sha, attempts: [attempt], refused: 0, refusals: [], checks: attempt.checks };
+      return { ...prior, verifiedSha: sha, verifiedTests: [...new Set(findings.map(f => f.test.id))], attempts: [attempt], refused: 0, refusals: [], checks: attempt.checks };
     } catch {
       watch?.({ type: 'step', text: 'Could not verify the previous repair. Its approval has been cleared.' });
       return;
@@ -129,11 +126,13 @@ export class Agent {
         const visits = [Date.now(), ...moments.map((t) => t + 7 * 3_600_000 + 1_234_567), Date.UTC(2028, 6, 2, 12), Date.UTC(2029, 7, 14, 7, 31), Date.UTC(2031, 2, 9, 18, 20), Date.UTC(2034, 10, 23, 9, 5), Date.UTC(2101, 4, 6, 15, 45), Date.UTC(2104, 1, 29, 11, 10)];
         for (const at of visits.sort((a, b) => a - b)) {
           const view = await ahead.shop(at, true), said = bakery(view, at).join(' '), day = new Date(at).toISOString().slice(0, 16);
-          const products = ('loaves' in view ? view.loaves : undefined)?.length ?? 0, priced = ('loaves' in view ? view.loaves : undefined)?.filter(l => l.cents > 0).length ?? 0;
-          const ok = view.error === undefined && products === 6 && priced === products && view.cards.ok && view.orders.ok
+          const items = 'loaves' in view ? view.loaves : [];
+          const products = items.length, priced = items.filter(l => l.cents > 0).length;
+          const ok = Math.abs(Date.parse(view.now) - at) < 10_000 && view.error === undefined && products === 6 && priced === products && view.cards.ok && view.orders.ok
             && (view.saleDaysLeft === null || (view.saleDaysLeft >= 0 && at <= over));
           evidence.push({at, observedAt: view.now, products, priced, cards: 'cards' in view && view.cards.ok, orders: 'orders' in view && view.orders.ok, ok});
-          if (!/everything works/.test(said)) wrong.push(`On ${day}: ${said}`);
+          if (!(Math.abs(Date.parse(view.now) - at) < 10_000)) wrong.push(`Wrong clock for ${day}. Received ${view.now}.`);
+          else if (!/everything works/.test(said)) wrong.push(`On ${day}: ${said}`);
           else if (view.error === undefined && view.saleDaysLeft !== null && at > over) wrong.push(`On ${day}: the board still says the New Year sale ends in ${view.saleDaysLeft} days. It was over in January 2027, so there should be nothing about it (saleDaysLeft should be null).`);
           else if (!ok) wrong.push(`On ${day}: ${priced} of ${products} items have a positive price. Expected six.`);
         }

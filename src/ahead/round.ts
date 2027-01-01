@@ -93,6 +93,10 @@ export function compareRepair(before: ReadonlyMap<string, TestResult>, after: Re
     const next = after.get(id);
     if (next?.outcome !== 'pass') broken.set(id, next ?? { id, outcome: 'fail', message: 'This test no longer runs.' });
   }
+  for (const [id, row] of before) {
+    if (row.outcome === 'fail' && (!after.has(id) || after.get(id)?.outcome === 'skip'))
+      broken.set(id, {id, outcome: 'fail', message: 'A failing test was removed or skipped.'});
+  }
   for (const [id, row] of after) {
     if (row.outcome === 'fail' && before.get(id)?.outcome !== 'fail') broken.set(id, row);
   }

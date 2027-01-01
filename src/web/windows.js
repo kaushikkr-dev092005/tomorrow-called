@@ -12,7 +12,9 @@ export function troubles(view) {
   if (view.error !== undefined) return [['The shop didn’t open.', view.error]];
   const out = [], silent = 'The computer didn’t complain.';
   if (!view.orders.ok) out.push(['It can’t write down orders.', view.orders.error]);
-  if (view.loaves.every((l) => l.cents === 0)) out.push(['Everything is free.', silent]);
+  if (view.loaves.length !== 6) out.push(['Some products are missing.', silent]);
+  else if (view.loaves.every((l) => l.cents === 0)) out.push(['Everything is free.', silent]);
+  else if (view.loaves.some((l) => l.cents <= 0)) out.push(['Some prices are missing.', silent]);
   if (!view.cards.ok) out.push(['The card machine has stopped.', view.cards.error.replace(/^.*?(?=x509|tls)/, '')]);
   if (view.saleDaysLeft !== null && view.saleDaysLeft < 0) out.push([`The sale ends in ${num(view.saleDaysLeft).replace('-', '−')} days.`, silent]);
   return out;
@@ -23,7 +25,7 @@ const heard = (view) => (view.error !== undefined ? 'shutter' : view.loaves.ever
 const play = { shutter: sound.shutter, open: () => sound.doorbell(), free: () => sound.doorbell(4), 'free, no cards': () => { sound.doorbell(2); sound.declined(); }, 'no cards': sound.declined };
 
 export class Windows {
-  #wanted; #busy = 0; #turn = 0; #shown = 0; #mended = false; #timer;
+  #wanted; #busy = 0; #turn = 0; #mended = false; #timer;
   /** `ask(day, { mended, fresh })` fetches one look through the window. `moved(t)` hears about every new date. */
   constructor(root, { now, ask, moved, canMend }) {
     this.root = root; this.now = now; this.ask = ask; this.moved = moved; this.start = noon(now()); this.reach = Math.log1p((END - this.start) / DAY / 7);
@@ -66,7 +68,7 @@ export class Windows {
     this.#busy++; const turn = ++this.#turn, day = this.day;
     try {
       const got = await this.ask(iso(day), { mended: this.#mended, fresh });
-      if (turn === this.#turn && day === this.day) { this.#shown = turn; this.#show(got, day); }
+      if (turn === this.#turn && day === this.day) { this.#show(got, day); }
     } catch (e) { if (turn === this.#turn) this.proof.textContent = e.message; }
     this.#busy--; if (this.#wanted) { const w = this.#wanted; this.#wanted = undefined; this.#look(w.fresh); }
   }

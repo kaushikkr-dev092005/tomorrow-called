@@ -51,7 +51,8 @@ export async function showReplay(root) {
       dates,facts,el('div',{class:'case-foot'},[
         el('span',{},'Controlled Go, PostgreSQL and TLS replay with injected dates. These two examples are separate from the agent’s own history.'),
         el('a',{href:'/repair-log.json',download:'tomorrow-called-replay.json'},'Download all checks ↓')]));
-    select(failed);
+    const july = startup.continuous.findIndex(v => v.at.startsWith('2028-07-02') && priceCount(v) === 0);
+    select(july < 0 ? failed : july);
     root.replaceChildren(paper);
   } catch {
     root.replaceChildren(el('a',{href:'/repair-log.json'},'Replay unavailable. Open the recorded JSON.'));

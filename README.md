@@ -15,18 +15,19 @@ Built for Fly.io Hack-mas 2026.
 ## Try it in a minute
 
 1. **Pick up.** It's calling from next week.
-2. **Dial 18 04 2027**, or 04 18 2027 if that's how you write it. Two tests in a Salesforce library stopped passing a minute ago.
+2. **Dial 18 04 2027**, or 04 18 2027 if that's how you write it. Select **tough-cookie** in the directory to see both failing test IDs at the recorded time. The calendar samples noon UTC, so an evening failure can first appear there on the following day.
 3. **Dial a date in the past.** It's no longer in service.
-4. **Drag the second window to June.** Everything in the bakery is free, and people have noticed. Then switch on **Show it mended by the agent**.
-5. **Type a line of your own**, such as `new Date().getFullYear() === 2027`, and it finds the second it stops being true.
+4. **Drag the second window to June.** Everything in the bakery is free, and people have noticed. Then switch on **Preview the agent’s repair**.
+5. **Type a line of your own**, such as `new Date().getFullYear() === 2027`, to search for a failure. This samples dates and narrows the interval between a confirmed pass and failure.
+6. **Watch a passing fix fail.** Open the recorded experiment, select 2 July 2028 and expand the execution log. The two repairs each passed 25 checks on fresh shops. Only one kept six prices in the running shop.
 
 ## What it has found
 
 | Where | What | When |
 | --- | --- | --- |
 | [salesforce/tough-cookie](https://github.com/salesforce/tough-cookie) | 2 of 1,059 tests stop passing | 18 April 2027, 21:06:29 UTC. A person had [reported the same two](https://github.com/salesforce/tough-cookie/issues/699). The agent wasn't told |
-| [theupdateframework/go-tuf](https://github.com/theupdateframework/go-tuf) | 2 tests stop passing | 1 January 2030. I found no earlier report |
-| [notaryproject/notation-core-go](https://github.com/notaryproject/notation-core-go) | 1 test stops passing | 18 March 2029, 10:00 UTC, when a certificate runs out. I found no earlier report |
+| [theupdateframework/go-tuf](https://github.com/theupdateframework/go-tuf) | 2 tests stop passing | 1 January 2030. [Discussion of expiring fixtures predates this run](https://github.com/theupdateframework/go-tuf/issues/829) |
+| [notaryproject/notation-core-go](https://github.com/notaryproject/notation-core-go) | 1 test stops passing | 18 March 2029, 10:00 UTC. The failure coincides with a certificate expiry |
 | This page | The example said `=== 2026`, whatever the year | Midnight on New Year’s Eve. It caught it [thirteen hours before](lab/evidence/our-own-page.json) |
 | Itself | It looked 425 days ahead, which was leap day on 31 December and the day after it on 1 January | The morning of 1 January 2027, when a finding went missing. Now it always visits the next 29 February |
 | [The bakery](shop/), our own sample | Five mistakes left in on purpose | It found all five, to the second |
@@ -54,11 +55,26 @@ It has also lived through all 365 days of 2027, before 2027 began.
 
 ### The future checks the fix
 
-A change has to pass today, at every moment that used to break, and a year after the last one, with no test skipped or removed.
+The worker runs the original and edited suites at matched times, including today, each failure time, and a year past the last failure. Every target and every previously passing test must pass. New failures, missing results and newly skipped checks can reject an edit. An unrelated failure already present at the same instant may remain. A new source revision needs new evidence.
 
-For the bakery that turned out not to be enough, twice. One fix a model wrote passed every test by making the prices last "one year from when the shop starts", and tests start a new shop every time. So the real shop now has to take over its existing database and be left running. Another passed that too, by moving the dates to 2099. So a change may no longer write in a later date, and the shop is visited on days as far off as 29 February 2104.
+The bakery also has to take over its database and stay open. The agent checks prices, the sale, payments and orders at uneven intervals through February 2104. When a draft succeeds, the recorded attempts include the earlier rejected checks and running-shop observations from that drafting session. Older records can show only what was actually saved.
 
-The fix on the page now was drafted by a free model, in two minutes. It uses the latest price that has started, takes down the sign when a sale is over, and renews the certificate when it is needed. It was then checked on 43 days between 2027 and 2039, and all of them were fine.
+### The fix that passed every test
+
+**Why did a passing patch make every loaf free?** One repair gave prices a year from startup. Starting a shop inside each test kept resetting the deadline. The other selected the latest price already in effect. On 2 July 2028, in shops opened on 1 January 2027, the first showed six zero prices. The second still showed six positive prices.
+
+[Read the execution log](src/web/repair-log.json) · [Reproduce it](lab/repair-replay.py) · [Public Fly observations before rollout](lab/evidence/fly-public-2027-01-01.json)
+
+These two deliberately constructed repairs isolate the pricing difference. Each has the same four other fixes. The replay uses the bakery’s five Go test assertions, PostgreSQL and TLS, with UTC injected into temporary copies of the server, SQL queries and certificate verifier. The running trial keeps one process and schema per candidate across five dates. It is separate from the live agent’s own history and the Sprite clock experiment. It shows an observed failure, without claiming unlimited future coverage.
+
+To reproduce on Linux, use a non-root user with Python 3, Go 1.23+, PostgreSQL server tools on PATH and access to the Go module cache or proxy. No existing database is needed. From the repository root after `npm ci` run
+
+```sh
+TC_REPLAY=1 npm test
+python3 lab/repair-replay.py > /tmp/tomorrow-replay.json
+```
+
+GitHub Actions also runs this experiment on pushes through the test suite. The test compares the source hashes, individual test outcomes, dates and all continuous observations. Durations and recording times can vary.
 
 ### Why it needs a Sprite
 
@@ -100,14 +116,19 @@ It understands pytest, Go, Vitest, Jest and `node --test`. Anything else works a
 npm install
 npm test
 npm run typecheck
-bash deploy/try.sh     # your version, running privately beside the public one
+bash lab/verify-preview.sh    # optional, on a separate test Sprite configured below
 ```
+
+For the optional remote check, set `TC_PREVIEW_ORG` and `TC_PREVIEW_SPRITE` to an existing, dedicated test Sprite with Node, npm and the replay prerequisites above. Use an authenticated Fly CLI. The check copies source to a temporary directory, runs type checks, tests and the replay, and leaves the live services alone. It does not change the system clock or test the private connectors.
+
+For a full staging rollout, use separate services and data. Update the `ahead` and one-line `scratch` workers before `here`, then run a fresh scan. Verify the directory, voice date, leap day, draft history and live shop before switching any public traffic. An older worker cannot supply paired evidence. The stock deploy scripts use the original service names by default.
 
 `src/ahead` runs in the future, `src/here` runs today, `src/web` is the page and `shop` is the bakery. `lab/clock-probe.sh` checks whether a computer will let you move its clock. The film is animated, but the page inside it is the real one. Its voices, music and sounds are made with [ElevenLabs](https://elevenlabs.io). `docs` is a recording of the page that works with nothing behind it, made by `lab/record.py` and `lab/backup.mjs`.
 
 ## What it can't do
 
 - It only finds what breaks because of the date. It can't foresee a new release or an outage.
+- The one-line tester probes the next leap day and up to eight date hints within its horizon. Short failures between probes can still go unseen.
 - It sees what your tests see. A date bug with no test stays hidden.
 - The line it points to is the date that best matches the runs. It's a strong hint, not proof.
 - Tests that need the network are skipped, because they can't be compared fairly.

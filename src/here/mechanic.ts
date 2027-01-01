@@ -23,6 +23,7 @@ export interface Attempt {
 }
 export interface Fix {
   verifiedSha?: string;
+  verifiedTests?: string[];
   attempts?: Attempt[];
   summary: string;
   changes: { test: string; cause: string; change: string }[];
@@ -68,10 +69,11 @@ export async function evaluate(where: Location, findings: Finding[], edits: File
   if (!moments.length) throw new Error('No failure dates supplied.');
   const at = [...moments, moments.at(-1)! + YEAR], tests = [...new Set(findings.map(f => f.test.id))];
   const result = await run({ ...where, edits, tests, at }, watch);
-  const complete = result.checks.length > 0 && result.checks.every(c => c.baseline && c.regressions === 0)
+  const complete = result.checks.length > 0 && result.checks.some(c => !at.includes(c.at)) && result.checks.every(c => c.baseline && c.regressions === 0)
     && at.every(t => result.checks.some(c => c.at === t));
   const visits: TrialVisit[] = [];
-  const complaint = result.ok && complete ? await trial?.run(edits, at, visits) : undefined;
+  const reason = result.ok && complete ? await trial?.run(edits, at, visits) : undefined;
+  const complaint = reason || (trial && (!visits.length || visits.some(v => !v.ok)) ? 'The running shop did not pass all scheduled visits.' : undefined);
   const status = !result.ok || !complete ? 'tests-failed' : complaint ? 'trial-failed' : 'verified';
   const attempt: Attempt = { number, status, checks: result.checks, visits };
   return { result, attempt, why: result.ok && !complete ? 'Missing paired results. Update the worker and rerun.' : complaint };
@@ -102,7 +104,7 @@ export async function draft(where: Location, findings: Finding[], watch?: (e: Ro
       const edits = applyEdits(byPath, plan.edits ?? []);
       const { result, attempt: record, why: complaint } = await evaluate(where, findings, edits, attempt, watch, trial);
       attempts.push(record);
-      if (record.status === 'verified') return { verifiedSha: where.sha, attempts, summary: plan.summary, changes: plan.changes ?? [], edits, before: Object.fromEntries(edits.map((e) => [e.path, fingerprint(byPath.get(e.path)!)])), checks: result.checks, refused: refusals.length, refusals, model: thought.model };
+      if (record.status === 'verified') return { verifiedSha: where.sha, verifiedTests: [...new Set(findings.map(f => f.test.id))], attempts, summary: plan.summary, changes: plan.changes ?? [], edits, before: Object.fromEntries(edits.map((e) => [e.path, fingerprint(byPath.get(e.path)!)])), checks: result.checks, refused: refusals.length, refusals, model: thought.model };
       why = complaint ?? `These did not pass after your change:\n${result.broken.slice(0, 5).map((t) => `${t.id}\n${t.message ?? ''}`).join('\n\n')}`;
     } catch (e) {
       if (!(e instanceof BadEdit)) throw e;

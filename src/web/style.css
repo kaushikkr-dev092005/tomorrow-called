@@ -223,3 +223,4 @@ form { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin-top: 1.
  .case-pair article+article { border-top:0; padding-top:0; }
  .case-dates {gap:.28rem;} .case-dates button {padding:.45rem .56rem;}
 }
+.heard-date { font-size:.92rem; overflow-wrap:anywhere; border-top:1px dashed currentColor; padding-top:.4rem; }

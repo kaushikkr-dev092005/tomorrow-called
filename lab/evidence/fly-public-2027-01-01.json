@@ -1,0 +1,285 @@
+{
+  "scope": "Public Fly API observations on 1 January 2027 before any rollout of this branch. These are selected response fields. The service revision was not independently verified. No owner actions or user audio.",
+  "base": "https://here-calrs.sprites.app/api/",
+  "call": [
+    {
+      "recorded": "2027-01-01T13:15:38+00:00",
+      "request": {
+        "day": "2027-04-18",
+        "repo": "salesforce/tough-cookie"
+      },
+      "tested": "2027-04-18T21:07:29+00:00",
+      "type": "run",
+      "at": 1808082449000,
+      "ms": 2547,
+      "passed": 1057,
+      "failed": 2,
+      "failing": [
+        "lib/__tests__/ietf.spec.ts > IETF http state tests Set/get cookie tests CHROMIUM0016",
+        "lib/__tests__/ietf.spec.ts > IETF http state tests Set/get cookie tests CHROMIUM0017"
+      ]
+    },
+    {
+      "recorded": "2027-01-01T13:14:48+00:00",
+      "request": {
+        "day": "2030-01-01",
+        "repo": "theupdateframework/go-tuf"
+      },
+      "tested": "2030-01-01T00:01:00+00:00",
+      "type": "run",
+      "at": 1893456060000,
+      "ms": 6032,
+      "passed": 228,
+      "failed": 2,
+      "failing": [
+        "github.com/theupdateframework/go-tuf/v2/internal/testutils/fixtures.TestRegenerateValidFixturesIsNoOp",
+        "github.com/theupdateframework/go-tuf/v2/internal/testutils/fixtures.TestRegenerateRepairsDependencyChain"
+      ]
+    },
+    {
+      "recorded": "2027-01-01T13:15:31+00:00",
+      "request": {
+        "day": "2029-03-18",
+        "repo": "notaryproject/notation-core-go"
+      },
+      "tested": "2029-03-18T10:01:00+00:00",
+      "type": "run",
+      "at": 1868522460000,
+      "ms": 34021,
+      "passed": 172,
+      "failed": 1,
+      "failing": [
+        "github.com/notaryproject/notation-core-go/internal/timestamp.TestTimestamp"
+      ]
+    }
+  ],
+  "window": [
+    {
+      "recorded": "2027-01-01T13:14:08+00:00",
+      "params": {
+        "day": "2027-06-15",
+        "live": 1,
+        "mended": 0
+      },
+      "reportedTime": "2027-06-15T12:00:00.002408997Z",
+      "ms": 1792,
+      "prices": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "cards": false,
+      "orders": true,
+      "saleDaysLeft": -156
+    },
+    {
+      "recorded": "2027-01-01T13:14:13+00:00",
+      "params": {
+        "day": "2027-06-15",
+        "live": 1,
+        "mended": 1
+      },
+      "reportedTime": "2027-06-15T12:00:00.001279075Z",
+      "ms": 564,
+      "prices": [
+        780,
+        350,
+        820,
+        425,
+        475,
+        640
+      ],
+      "cards": true,
+      "orders": true,
+      "saleDaysLeft": null
+    },
+    {
+      "recorded": "2027-01-01T13:14:23+00:00",
+      "params": {
+        "day": "2028-02-29",
+        "live": 1,
+        "mended": 0
+      },
+      "reportedTime": "2028-02-29T12:00:00.011503871Z",
+      "ms": 45,
+      "error": "this day last year: pq: date field value out of range: 2027-02-29"
+    },
+    {
+      "recorded": "2027-01-01T13:14:28+00:00",
+      "params": {
+        "day": "2028-02-29",
+        "live": 1,
+        "mended": 1
+      },
+      "reportedTime": "2028-02-29T12:00:00.0016847Z",
+      "ms": 431,
+      "prices": [
+        780,
+        350,
+        820,
+        425,
+        475,
+        640
+      ],
+      "cards": true,
+      "orders": true,
+      "saleDaysLeft": null
+    },
+    {
+      "recorded": "2027-01-01T13:14:16+00:00",
+      "params": {
+        "day": "2028-07-02",
+        "live": 1,
+        "mended": 0
+      },
+      "reportedTime": "2028-07-02T12:00:00.00221063Z",
+      "ms": 35,
+      "prices": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "cards": false,
+      "orders": true,
+      "saleDaysLeft": -539
+    },
+    {
+      "recorded": "2027-01-01T13:14:19+00:00",
+      "params": {
+        "day": "2028-07-02",
+        "live": 1,
+        "mended": 1
+      },
+      "reportedTime": "2028-07-02T12:00:00.001804998Z",
+      "ms": 34,
+      "prices": [
+        780,
+        350,
+        820,
+        425,
+        475,
+        640
+      ],
+      "cards": true,
+      "orders": true,
+      "saleDaysLeft": null
+    },
+    {
+      "recorded": "2027-01-01T13:14:30+00:00",
+      "params": {
+        "day": "2038-01-19",
+        "live": 1,
+        "mended": 0
+      },
+      "reportedTime": "2038-01-19T12:00:00.001945431Z",
+      "ms": 38,
+      "prices": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "cards": false,
+      "orders": false,
+      "saleDaysLeft": -4027
+    },
+    {
+      "recorded": "2027-01-01T13:14:34+00:00",
+      "params": {
+        "day": "2038-01-19",
+        "live": 1,
+        "mended": 1
+      },
+      "reportedTime": "2038-01-19T12:00:00.007552893Z",
+      "ms": 41,
+      "prices": [
+        780,
+        350,
+        820,
+        425,
+        475,
+        640
+      ],
+      "cards": true,
+      "orders": true,
+      "saleDaysLeft": null
+    }
+  ],
+  "line": [
+    {
+      "recorded": "2027-01-01T13:15:45+00:00",
+      "code": "new Date().getUTCFullYear() === 2027",
+      "probes": [
+        "2027-01-01T13:15:41+00:00",
+        "2027-01-02T13:15:41+00:00",
+        "2027-01-03T13:15:41+00:00",
+        "2027-01-04T13:15:41+00:00",
+        "2027-01-05T13:15:41+00:00",
+        "2027-01-06T13:15:41+00:00",
+        "2027-01-07T13:15:41+00:00",
+        "2027-01-08T13:15:41+00:00",
+        "2027-02-01T13:15:41+00:00",
+        "2027-05-01T13:15:41+00:00",
+        "2028-01-02T13:15:41+00:00",
+        "2028-01-01T00:00:00+00:00",
+        "2027-12-31T23:59:58+00:00",
+        "2028-01-02T00:00:00+00:00",
+        "2028-01-04T00:00:00+00:00",
+        "2028-02-10T00:00:00+00:00"
+      ],
+      "response": {
+        "type": "line",
+        "verdict": "breaks",
+        "moment": {
+          "after": 1830297598000,
+          "before": 1830297600000,
+          "landmark": 1830297600000
+        },
+        "shape": "for-good"
+      },
+      "knownMiss": false
+    },
+    {
+      "recorded": "2027-01-01T13:15:49+00:00",
+      "code": "new Date().toISOString().slice(0,10) !== '2028-02-29'",
+      "probes": [
+        "2027-01-01T13:15:48+00:00",
+        "2027-01-02T13:15:48+00:00",
+        "2027-01-03T13:15:48+00:00",
+        "2027-01-04T13:15:48+00:00",
+        "2027-01-05T13:15:48+00:00",
+        "2027-01-06T13:15:48+00:00",
+        "2027-01-07T13:15:48+00:00",
+        "2027-01-08T13:15:48+00:00",
+        "2027-02-01T13:15:48+00:00",
+        "2027-05-01T13:15:48+00:00",
+        "2028-01-02T13:15:48+00:00",
+        "2030-01-05T13:15:48+00:00",
+        "2038-02-01T00:00:00+00:00"
+      ],
+      "response": {
+        "type": "line",
+        "verdict": "holds",
+        "until": 2148595200000
+      },
+      "knownMiss": true
+    }
+  ],
+  "hear": {
+    "recorded": "2027-01-01T13:21:47+00:00",
+    "input": "A recording from the public demo, converted to WAV.",
+    "response": {
+      "said": "I ran the tests on this side, and two and Tough Cookie are going to break on the April 18.",
+      "day": "2027-04-02"
+    },
+    "expected": "2027-04-18"
+  }
+}

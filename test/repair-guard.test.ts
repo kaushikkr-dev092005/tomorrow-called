@@ -70,10 +70,11 @@ test('all findings count, even when the drafting context was limited to ten',asy
 });
 
 test('never transfer verification to a different commit or to a newly discovered date',()=>{
-  const previous={sha:'old',fix:{verifiedSha:'old',checks:[{at:90,baseline:{passed:1},regressions:0}]}} as Message;
+  const previous={sha:'old',fix:{verifiedSha:'old',verifiedTests:['A'],checks:[{at:90,baseline:{passed:1},regressions:0}]}} as Message;
   assert.ok(canReuse(previous,'old',[finding]));
   assert.ok(!canReuse(previous,'new',[finding]));
   assert.ok(!canReuse(previous,'old',[{...finding,moment:{after:90,before:91}}]));
+  assert.ok(!canReuse(previous,'old',[{...finding, test:{id:'another',outcome:'fail'}}]));
   delete previous.fix!.verifiedSha;
   assert.ok(!canReuse(previous,'old',[finding]));
 });
@@ -101,4 +102,9 @@ test('recorded replay is bound to this shop and all five named tests',()=>{
   assert.deepEqual(startup.continuous[3].prices,[0,0,0,0,0,0]);
   assert.equal(effective.continuous[3].at,startup.continuous[3].at);
   assert.ok(effective.continuous.every((v:{prices:number[];cards:boolean;orders:boolean})=>v.prices.length===6&&v.prices.every(x=>x>0)&&v.cards&&v.orders));
+});
+
+test('an unrelated already-failing case cannot silently disappear or turn into a skip',()=>{
+  const before=rows({A:'pass',B:'fail'});
+  for (const after of [rows({A:'pass'}),rows({A:'pass',B:'skip'})]) assert.equal(compareRepair(before,after,['A'])[0]?.id,'B');
 });

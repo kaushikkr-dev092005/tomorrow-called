@@ -134,7 +134,9 @@ async function operator() {
   try {
     const res = await fetch('/api/hear', { method: 'POST', headers: { 'content-type': heard.type }, body: heard }), got = await res.json(); if (!res.ok) throw new Error(got.message);
     if (!got.day) { await sentence(call, node, SAYS.unheard, await audio('/voice/unheard.mp3')); return finish(call); }
-    const day = Date.parse(`${got.day}T12:00:00Z`); phone.lcd.show('THANK YOU', short(day)); await sentence(call, node, SAYS.through, await audio('/voice/through.mp3')); if (call.over) return;
+    const day = Date.parse(`${got.day}T12:00:00Z`);
+    node.append(el('p', {class:'heard-date'}, 'I heard “' + got.said + '” and selected ' + longDay(day) + '.'));
+    phone.lcd.show('THANK YOU', short(day)); await sentence(call, node, SAYS.through, await audio('/voice/through.mp3')); if (call.over) return;
     if (day <= noon(now()) || day > Date.UTC(2039, 11, 31, 23)) { const past = day <= noon(now()); return refuse(past ? 'past' : 'unassigned', past ? 'NOT IN SERVICE' : 'NOT CONNECTED'); }
     await ring(day, call);
   } catch { await sentence(call, node, SAYS.engaged, await audio('/voice/engaged.mp3')); await finish(call); }
